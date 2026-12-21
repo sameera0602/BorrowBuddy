@@ -102,7 +102,10 @@ app.use(function (err, req, res, next) {
 });
 
 const PORT = process.env.PORT || 5000;
+const bootstrapDatabase = require("./bootstrap");
 
-app.listen(PORT, function () {
-  console.log("BorrowBuddy server running on port " + PORT);
+bootstrapDatabase().finally(() => {
+  app.listen(PORT, function () {
+    console.log("BorrowBuddy server running on port " + PORT);
+  });
 });
