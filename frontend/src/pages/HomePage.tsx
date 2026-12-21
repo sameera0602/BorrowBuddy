@@ -23,6 +23,8 @@ import {
 export function HomePage() {
   const { user, setCurrentTab } = useAuth();
   const [featuredListings, setFeaturedListings] = useState<Listing[]>([]);
+  const [totalListingsCount, setTotalListingsCount] = useState(0);
+  const [totalHelpCount, setTotalHelpCount] = useState(0);
   const [recentHelp, setRecentHelp] = useState<HelpRequest[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedListing, setSelectedListing] = useState<Listing | null>(null);
@@ -38,8 +40,14 @@ export function HomePage() {
         api.getListings(),
         api.getHelpRequests()
       ]);
-      if (listingsRes.success) setFeaturedListings(listingsRes.listings.slice(0, 4));
-      if (helpRes.success) setRecentHelp(helpRes.requests.slice(0, 3));
+      if (listingsRes.success) {
+        setTotalListingsCount(listingsRes.listings.length);
+        setFeaturedListings(listingsRes.listings.slice(0, 4));
+      }
+      if (helpRes.success) {
+        setTotalHelpCount(helpRes.requests.length);
+        setRecentHelp(helpRes.requests.slice(0, 3));
+      }
     } catch (err) {
       console.warn("Home data error:", err);
     } finally {
@@ -83,7 +91,7 @@ export function HomePage() {
           </h1>
 
           <p style={{ fontSize: 15, color: "#CBD5E1", marginTop: 12, lineHeight: 1.6 }}>
-            Rent calculators, lab coats, notes, and sports kits from verified SRM students in Tiruchirappalli. Or offer academic support services.
+            Rent calculators, lab coats, IoT kits, notes, and sports gear from peers on campus — with private chat negotiation, dual-confirmation handover, and peer academic support.
           </p>
 
           <div style={{ display: "flex", flexWrap: "wrap", gap: 12, marginTop: 24 }}>
@@ -102,8 +110,37 @@ export function HomePage() {
               style={{ padding: "12px 22px" }}
             >
               <PlusCircle size={18} />
-              <span>List an Item to Rent</span>
+              <span>List an Item (Instant Publish)</span>
             </button>
+          </div>
+
+          {/* Live Platform Stats */}
+          <div
+            style={{
+              display: "flex",
+              flexWrap: "wrap",
+              gap: 20,
+              marginTop: 26,
+              paddingTop: 18,
+              borderTop: "1px solid rgba(255,255,255,0.12)"
+            }}
+          >
+            <div>
+              <div style={{ fontSize: 20, fontWeight: 800, color: "#A7F3D0" }}>{totalListingsCount}</div>
+              <div style={{ fontSize: 11.5, color: "#94A3B8" }}>Live Listings</div>
+            </div>
+            <div>
+              <div style={{ fontSize: 20, fontWeight: 800, color: "#FCD34D" }}>{totalHelpCount}</div>
+              <div style={{ fontSize: 11.5, color: "#94A3B8" }}>Open Help Posts</div>
+            </div>
+            <div>
+              <div style={{ fontSize: 20, fontWeight: 800, color: "#C4B5FD" }}>8</div>
+              <div style={{ fontSize: 11.5, color: "#94A3B8" }}>Categories</div>
+            </div>
+            <div>
+              <div style={{ fontSize: 20, fontWeight: 800, color: "#FFFFFF" }}>PWA</div>
+              <div style={{ fontSize: 11.5, color: "#94A3B8" }}>Installable App</div>
+            </div>
           </div>
         </div>
 
@@ -295,6 +332,9 @@ export function HomePage() {
                     <img
                       src={getAssetUrl(item.primary_image)}
                       alt={item.title}
+                      onError={(e) => {
+                        (e.currentTarget as HTMLImageElement).src = "/demo-items/books-notes.svg";
+                      }}
                       style={{ width: "100%", height: "100%", objectFit: "cover" }}
                     />
                   ) : (
@@ -407,6 +447,46 @@ export function HomePage() {
             ))}
           </div>
         )}
+      </section>
+
+      {/* 6. Beta Evaluation / Engineering Note */}
+      <section
+        style={{
+          background: "rgba(255,255,255,0.75)",
+          border: "1px dashed rgba(109, 74, 255, 0.3)",
+          borderRadius: "var(--radius-xl)",
+          padding: "20px 24px",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          flexWrap: "wrap",
+          gap: 14
+        }}
+      >
+        <div style={{ maxWidth: 680 }}>
+          <div style={{ fontSize: 12, fontWeight: 800, color: "var(--primary)", letterSpacing: "0.05em", marginBottom: 4 }}>
+            BETA TESTING PHASE • FULL-STACK ARCHITECTURE SHOWCASE
+          </div>
+          <p style={{ fontSize: 13, color: "var(--text-muted)", lineHeight: 1.55 }}>
+            Built with React 19, TypeScript, Express 5, MySQL transactions, JWT + bcrypt auth, multer uploads, and Workbox PWA caching. In testing mode, open email login and instant listing publish are enabled so reviewers can test every end-to-end flow right away.
+          </p>
+        </div>
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+          <button
+            onClick={() => setCurrentTab("chats")}
+            className="bb-btn-secondary"
+            style={{ padding: "8px 14px", fontSize: 12.5 }}
+          >
+            Try Live Chat
+          </button>
+          <button
+            onClick={() => setCurrentTab("borrowings")}
+            className="bb-btn-primary"
+            style={{ padding: "8px 14px", fontSize: 12.5 }}
+          >
+            View Handover Flow
+          </button>
+        </div>
       </section>
 
       {/* Booking Modal */}

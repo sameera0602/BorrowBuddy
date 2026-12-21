@@ -1,29 +1,35 @@
 services:
   - type: web
-    name: borrowbuddy-backend
+    name: borrowbuddy
     env: node
     plan: free
     region: oregon
-    rootDir: backend
-    buildCommand: npm install
-    startCommand: npm start
+    buildCommand: cd frontend && npm install && npm run build && cd ../backend && npm install
+    startCommand: node backend/server.js
+    healthCheckPath: /api/health
     envVars:
       - key: NODE_ENV
         value: production
       - key: PORT
         value: 5000
+      - key: APP_STAGE
+        value: beta
+      - key: ALLOW_PUBLIC_EMAILS
+        value: "true"
+      - key: AUTO_APPROVE_LISTINGS
+        value: "true"
+      - key: DEMO_MODE
+        value: "true"
       - key: COLLEGE_EMAIL_DOMAIN
         value: srmist.edu.in
       - key: ADMIN_ROLL_NUMBER
         value: "SM 471"
       - key: ADMIN_EMAIL
         value: sm4721@srmist.edu.in
-      - key: FRONTEND_URL
-        sync: false
       - key: DB_HOST
         sync: false
       - key: DB_PORT
-        value: 3306
+        value: 4000
       - key: DB_USER
         sync: false
       - key: DB_PASSWORD

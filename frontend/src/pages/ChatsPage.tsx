@@ -604,7 +604,7 @@ export function ChatsPage() {
                 }}
               >
                 <ShieldAlert size={13} color="var(--primary)" />
-                <span>Private verified SRM student chat. Coordinate meeting place & negotiate respectfully.</span>
+                <span>Private peer-to-peer chat. Coordinate pickup spot &amp; negotiate respectfully.</span>
               </div>
 
               {/* Message List */}

@@ -17,6 +17,7 @@ const profileRoutes = require("./routes/profile");
 const reportsRoutes = require("./routes/reports");
 
 const app = express();
+app.set("trust proxy", 1);
 
 // Ensure uploads folder exists
 const uploadsDir = path.join(__dirname, "uploads");
@@ -49,11 +50,19 @@ app.use("/api/admin", adminRoutes);
 app.use("/api/profile", profileRoutes);
 app.use("/api/reports", reportsRoutes);
 
+const config = require("./config");
+
 // Base & Health check
 app.get("/api/health", function (req, res) {
   res.json({
     success: true,
     message: "BorrowBuddy server is working!",
+    stage: config.appStage,
+    features: {
+      allowPublicEmails: config.allowPublicEmails,
+      autoApproveListings: config.autoApproveListings,
+      demoMode: config.demoMode
+    },
     timestamp: new Date().toISOString()
   });
 });

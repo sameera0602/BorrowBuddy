@@ -126,17 +126,22 @@ export function ProfilePage() {
                 </h2>
                 {user?.role === "admin" && (
                   <span className="campus-pill" style={{ background: "var(--primary)", color: "var(--accent-yellow)", borderColor: "var(--primary)" }}>
-                    Admin (SM 471)
+                    Moderator
+                  </span>
+                )}
+                {user?.isDemo && (
+                  <span className="campus-pill" style={{ background: "var(--accent-yellow-light)", color: "var(--accent-yellow-text)", borderColor: "rgba(245,158,11,0.3)" }}>
+                    Demo Reviewer
                   </span>
                 )}
               </div>
 
-              <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13.5, color: "var(--text-muted)", marginTop: 4 }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13.5, color: "var(--text-muted)", marginTop: 4, flexWrap: "wrap" }}>
                 <Mail size={14} />
                 <span>{user?.email}</span>
                 <span className="campus-pill" style={{ padding: "2px 6px", fontSize: 10.5 }}>
                   <ShieldCheck size={11} />
-                  Verified SRMIST
+                  {user?.email?.endsWith("@srmist.edu.in") ? "Verified SRMIST" : "Beta Tester"}
                 </span>
               </div>
             </div>

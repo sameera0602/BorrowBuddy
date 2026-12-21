@@ -5,7 +5,8 @@ import { ImageUpload } from "../components/ImageUpload";
 import { PlusCircle, CheckCircle2, AlertCircle } from "lucide-react";
 
 export function SharePage() {
-  const { user, setCurrentTab } = useAuth();
+  const { appConfig, setCurrentTab } = useAuth();
+  const autoApprove = appConfig.autoApproveListings;
 
   const [title, setTitle] = useState("");
   const [category, setCategory] = useState("Books and Notes");
@@ -35,11 +36,6 @@ export function SharePage() {
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError("");
-
-    if (images.length === 0) {
-      setError("Please upload at least one clear photo of the item.");
-      return;
-    }
 
     if (parseFloat(rentalPricePerDay) < 0 || isNaN(parseFloat(rentalPricePerDay))) {
       setError("Please provide a valid rental price per day.");
@@ -92,9 +88,13 @@ export function SharePage() {
             <CheckCircle2 size={34} />
           </div>
 
-          <h2 style={{ fontSize: 24, fontWeight: 800, color: "var(--primary)" }}>Listing Submitted!</h2>
+          <h2 style={{ fontSize: 24, fontWeight: 800, color: "var(--primary)" }}>
+            {autoApprove ? "Listing Published Live!" : "Listing Submitted!"}
+          </h2>
           <p style={{ fontSize: 14.5, color: "var(--text-muted)", marginTop: 10, lineHeight: 1.6 }}>
-            Your item has been safely saved to MySQL and is awaiting admin review (roll number SM 471) to ensure campus safety and quality.
+            {autoApprove
+              ? "Your item is saved in MySQL and is immediately visible on the Borrow marketplace (Beta Testing Mode — instant publish enabled)."
+              : "Your item has been safely saved and is queued for moderator review before appearing in the public marketplace."}
           </p>
 
           <div
@@ -111,9 +111,19 @@ export function SharePage() {
           >
             <strong>What happens next?</strong>
             <ul style={{ paddingLeft: 18, marginTop: 6, display: "flex", flexDirection: "column", gap: 4 }}>
-              <li>An admin verifies the uploaded photos and rental terms.</li>
-              <li>Once approved, your listing appears on the Borrow marketplace.</li>
-              <li>You can view, edit, or withdraw it anytime under My Lending.</li>
+              {autoApprove ? (
+                <>
+                  <li>Your listing is already live on the Browse Marketplace.</li>
+                  <li>Members can request to borrow or message you directly to negotiate.</li>
+                  <li>You can manage or withdraw it anytime under My Lending.</li>
+                </>
+              ) : (
+                <>
+                  <li>A moderator verifies the uploaded photos and rental terms.</li>
+                  <li>Once approved, your listing appears on the Borrow marketplace.</li>
+                  <li>You can view, edit, or withdraw it anytime under My Lending.</li>
+                </>
+              )}
             </ul>
           </div>
 
@@ -133,23 +143,13 @@ export function SharePage() {
             >
               List Another Item
             </button>
-            {user?.role === "admin" ? (
-              <button
-                onClick={() => setCurrentTab("admin")}
-                className="bb-btn-primary"
-                style={{ flex: 1, minWidth: 160 }}
-              >
-                Go to Admin Portal
-              </button>
-            ) : (
-              <button
-                onClick={() => setCurrentTab("lending")}
-                className="bb-btn-primary"
-                style={{ flex: 1, minWidth: 140 }}
-              >
-                Go to My Lending
-              </button>
-            )}
+            <button
+              onClick={() => setCurrentTab(autoApprove ? "borrow" : "lending")}
+              className="bb-btn-primary"
+              style={{ flex: 1, minWidth: 160 }}
+            >
+              {autoApprove ? "View on Marketplace" : "Go to My Lending"}
+            </button>
           </div>
         </div>
       </div>
@@ -192,9 +192,9 @@ export function SharePage() {
         <form onSubmit={handleSubmit}>
           {/* Photo Upload Section */}
           <div className="form-group" style={{ marginBottom: 24 }}>
-            <label style={{ fontSize: 14.5 }}>Item Photos (Required)</label>
+            <label style={{ fontSize: 14.5 }}>Item Photos (Optional in Beta Testing)</label>
             <p style={{ fontSize: 12.5, color: "var(--text-muted)", marginBottom: 8 }}>
-              Take or select photos from your device. Real photos help campus students trust your listing.
+              Upload up to 5 real photos from your device — or leave blank to use clean category artwork while testing.
             </p>
             <ImageUpload files={images} onChange={setImages} maxFiles={5} />
           </div>
@@ -322,10 +322,18 @@ export function SharePage() {
               disabled={loading}
             >
               <PlusCircle size={18} />
-              <span>{loading ? "Uploading & Submitting..." : "Submit Listing for Review"}</span>
+              <span>
+                {loading
+                  ? "Uploading & Publishing..."
+                  : autoApprove
+                  ? "Publish Listing Live"
+                  : "Submit Listing for Review"}
+              </span>
             </button>
             <p style={{ textAlign: "center", fontSize: 12, color: "var(--text-muted)", marginTop: 10 }}>
-              Listing will be reviewed by admin before appearing in the public marketplace.
+              {autoApprove
+                ? "Beta Testing Mode: Listings go live on the marketplace immediately."
+                : "Listing will be reviewed by a moderator before appearing in the public marketplace."}
             </p>
           </div>
         </form>

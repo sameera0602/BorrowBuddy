@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 420" width="640" height="420">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#E0FAEF"/>
+      <stop offset="100%" stop-color="#EFF6FF"/>
+    </linearGradient>
+  </defs>
+  <rect width="640" height="420" fill="url(#bg)"/>
+  <circle cx="110" cy="90" r="100" fill="#35C88A" opacity="0.18"/>
+  <circle cx="540" cy="340" r="120" fill="#3B82F6" opacity="0.12"/>
+  <g transform="translate(195,52)">
+    <path d="M85,18 L125,0 L165,18 L225,58 L200,118 L175,104 L175,295 L75,295 L75,104 L50,118 L25,58 Z" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="5" stroke-linejoin="round"/>
+    <path d="M85,18 L125,112 L165,18" fill="none" stroke="#94A3B8" stroke-width="5"/>
+    <line x1="125" y1="112" x2="125" y2="295" stroke="#CBD5E1" stroke-width="4"/>
+    <circle cx="125" cy="148" r="5" fill="#64748B"/>
+    <circle cx="125" cy="188" r="5" fill="#64748B"/>
+    <circle cx="125" cy="228" r="5" fill="#64748B"/>
+    <rect x="88" y="136" width="28" height="24" rx="4" fill="#F1F5F9" stroke="#CBD5E1" stroke-width="3"/>
+    <rect x="138" y="212" width="28" height="36" rx="4" fill="#F1F5F9" stroke="#CBD5E1" stroke-width="3"/>
+    <rect x="86" y="212" width="28" height="36" rx="4" fill="#F1F5F9" stroke="#CBD5E1" stroke-width="3"/>
+    <line x1="96" y1="122" x2="96" y2="146" stroke="#6D4AFF" stroke-width="5" stroke-linecap="round"/>
+    <line x1="106" y1="126" x2="106" y2="146" stroke="#35C88A" stroke-width="5" stroke-linecap="round"/>
+    <g transform="translate(178,210)">
+      <path d="M22,0 L40,0 L40,34 L62,76 C65,82 61,88 54,88 L8,88 C1,88 -3,82 0,76 L22,34 Z" fill="#FFFFFF" stroke="#10B981" stroke-width="4"/>
+      <path d="M12,58 L50,58 L56,78 C58,82 55,84 51,84 L11,84 C7,84 4,82 6,78 Z" fill="#35C88A" opacity="0.65"/>
+      <circle cx="24" cy="70" r="4" fill="#FFFFFF"/>
+      <circle cx="38" cy="64" r="3" fill="#FFFFFF"/>
+    </g>
+  </g>
+  <text x="320" y="394" text-anchor="middle" font-family="system-ui,sans-serif" font-size="14" font-weight="700" fill="#147A53" letter-spacing="1.4">LAB COAT &amp; SAFETY GEAR</text>
+</svg>

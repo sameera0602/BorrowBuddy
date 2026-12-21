@@ -5,8 +5,9 @@ export const SERVER_BASE = (
 export const API_BASE = `${SERVER_BASE}/api`;
 
 export function getAssetUrl(path: string | null | undefined): string {
-  if (!path) return "/placeholder-item.png";
+  if (!path) return "/demo-items/books-notes.svg";
   if (path.startsWith("http://") || path.startsWith("https://")) return path;
+  if (path.startsWith("/demo-items/")) return path;
   return `${SERVER_BASE}${path.startsWith("/") ? path : `/${path}`}`;
 }
 
@@ -100,9 +101,20 @@ export const api = {
       body: JSON.stringify({ emailOrId })
     }),
 
-  adminQuickLogin: () =>
-    request("/auth/admin-quick-login", {
+  getConfig: () =>
+    request("/auth/config", {
+      method: "GET"
+    }),
+
+  demoLogin: () =>
+    request("/auth/demo-login", {
       method: "POST"
+    }),
+
+  quickSignup: (fullName: string, email: string, password: string) =>
+    request("/auth/quick-signup", {
+      method: "POST",
+      body: JSON.stringify({ fullName, email, password })
     }),
 
   // Listings

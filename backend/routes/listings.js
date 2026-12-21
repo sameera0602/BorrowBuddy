@@ -3,6 +3,18 @@ const fs = require("fs");
 const db = require("../db");
 const { requireAuth } = require("../middleware/auth");
 const upload = require("../middleware/upload");
+const config = require("../config");
+
+const CATEGORY_FALLBACK_IMAGES = {
+  "Books and Notes": "/demo-items/books-notes.svg",
+  "Electronics": "/demo-items/arduino-kit.svg",
+  "Lab Equipment": "/demo-items/lab-coat.svg",
+  "Calculators": "/demo-items/calculator.svg",
+  "Sports Equipment": "/demo-items/badminton.svg",
+  "Clothing and Accessories": "/demo-items/blazer.svg",
+  "Event Supplies": "/demo-items/tripod-light.svg",
+  "Other": "/demo-items/drafter.svg"
+};
 
 const router = express.Router();
 
@@ -200,18 +212,17 @@ router.post("/", requireAuth, upload.array("images", 5), async function (req, re
       return res.status(400).json({ success: false, message: "Please specify a pickup location on or near campus." });
     }
 
-    if (!req.files || req.files.length === 0) {
-      return res.status(400).json({ success: false, message: "Please upload at least one photo of the item." });
-    }
-
     connection = await db.getConnection();
     await connection.beginTransaction();
 
-    // Insert listing with status 'pending'
+    // During Beta Testing Phase (AUTO_APPROVE_LISTINGS=true), publish immediately to the marketplace.
+    // In full production mode (AUTO_APPROVE_LISTINGS=false), listings wait in 'pending' for admin moderation.
+    const initialStatus = config.autoApproveListings ? "approved" : "pending";
+
     const [result] = await connection.execute(
       `INSERT INTO listings 
        (owner_id, title, category, description, item_condition, rental_price_per_day, deposit_amount, pickup_location, rules, status)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending')`,
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         req.user.id,
         cleanTitle,
@@ -221,21 +232,30 @@ router.post("/", requireAuth, upload.array("images", 5), async function (req, re
         price,
         isNaN(deposit) ? 0 : deposit,
         cleanLoc,
-        rules ? String(rules).trim() : null
+        rules ? String(rules).trim() : null,
+        initialStatus
       ]
     );
 
     const listingId = result.insertId;
 
-    // Insert image records
-    for (let i = 0; i < req.files.length; i++) {
-      const file = req.files[i];
-      const imageUrl = `/uploads/${file.filename}`;
-      const isPrimary = i === 0 ? 1 : 0;
+    // Insert uploaded image records, or fallback category artwork during quick testing
+    if (req.files && req.files.length > 0) {
+      for (let i = 0; i < req.files.length; i++) {
+        const file = req.files[i];
+        const imageUrl = `/uploads/${file.filename}`;
+        const isPrimary = i === 0 ? 1 : 0;
 
+        await connection.execute(
+          `INSERT INTO listing_images (listing_id, image_url, is_primary) VALUES (?, ?, ?)`,
+          [listingId, imageUrl, isPrimary]
+        );
+      }
+    } else {
+      const fallbackUrl = CATEGORY_FALLBACK_IMAGES[cleanCat] || "/demo-items/books-notes.svg";
       await connection.execute(
-        `INSERT INTO listing_images (listing_id, image_url, is_primary) VALUES (?, ?, ?)`,
-        [listingId, imageUrl, isPrimary]
+        `INSERT INTO listing_images (listing_id, image_url, is_primary) VALUES (?, ?, 1)`,
+        [listingId, fallbackUrl]
       );
     }
 
@@ -243,7 +263,11 @@ router.post("/", requireAuth, upload.array("images", 5), async function (req, re
 
     return res.status(201).json({
       success: true,
-      message: "Listing submitted successfully! It is now pending admin approval before appearing in the marketplace.",
+      status: initialStatus,
+      autoApproved: config.autoApproveListings,
+      message: config.autoApproveListings
+        ? "Listing published live on the marketplace! (Beta testing mode: instant publish enabled.)"
+        : "Listing submitted successfully! It is now pending admin approval before appearing in the marketplace.",
       listingId
     });
   } catch (error) {

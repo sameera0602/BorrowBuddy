@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useEffect } from "react";
-import type { User } from "../types";
+import type { User, AppConfig } from "../types";
 import { api } from "../services/api";
 
 export type NavTab =
@@ -19,12 +19,22 @@ interface AuthContextType {
   loading: boolean;
   currentTab: NavTab;
   activeChatId: number | null;
+  appConfig: AppConfig;
   setUser: (user: User | null) => void;
   setCurrentTab: (tab: NavTab) => void;
   openChat: (conversationId: number) => void;
+  demoLogin: () => Promise<void>;
   logout: () => Promise<void>;
   refreshUser: () => Promise<void>;
 }
+
+const DEFAULT_CONFIG: AppConfig = {
+  allowPublicEmails: true,
+  autoApproveListings: true,
+  demoMode: true,
+  appStage: "beta",
+  collegeDomain: "srmist.edu.in"
+};
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
@@ -33,18 +43,27 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState<boolean>(true);
   const [currentTab, setCurrentTab] = useState<NavTab>("home");
   const [activeChatId, setActiveChatId] = useState<number | null>(null);
+  const [appConfig, setAppConfig] = useState<AppConfig>(DEFAULT_CONFIG);
 
-  // Check existing session on mount / page refresh
+  // Load app config & check existing session on mount
   useEffect(() => {
-    checkSession();
+    initializeApp();
   }, []);
 
-  async function checkSession() {
+  async function initializeApp() {
     try {
-      const res = await api.getMe();
-      if (res.success && res.user) {
-        setUser(res.user);
-        if (res.user.role === "admin") {
+      const [configResult, meResult] = await Promise.allSettled([
+        api.getConfig(),
+        api.getMe()
+      ]);
+
+      if (configResult.status === "fulfilled" && configResult.value?.success && configResult.value.config) {
+        setAppConfig(configResult.value.config);
+      }
+
+      if (meResult.status === "fulfilled" && meResult.value?.success && meResult.value.user) {
+        setUser(meResult.value.user);
+        if (meResult.value.user.role === "admin") {
           setCurrentTab("admin");
         }
       } else {
@@ -54,6 +73,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setUser(null);
     } finally {
       setLoading(false);
+    }
+  }
+
+  async function demoLogin() {
+    const res = await api.demoLogin();
+    if (res.success && res.user) {
+      setUser(res.user);
+      setCurrentTab("home");
+    } else {
+      throw new Error(res.message || "Demo login failed.");
     }
   }
 
@@ -92,9 +121,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         loading,
         currentTab,
         activeChatId,
+        appConfig,
         setUser,
         setCurrentTab,
         openChat,
+        demoLogin,
         logout,
         refreshUser
       }}

@@ -8,7 +8,16 @@ export interface User {
   yearOfStudy?: string | null;
   bio?: string | null;
   avatarUrl?: string | null;
+  isDemo?: boolean;
   createdAt?: string;
+}
+
+export interface AppConfig {
+  allowPublicEmails: boolean;
+  autoApproveListings: boolean;
+  demoMode: boolean;
+  appStage: string;
+  collegeDomain: string;
 }
 
 export interface Listing {

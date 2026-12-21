@@ -213,6 +213,9 @@ export function BorrowPage() {
                   <img
                     src={getAssetUrl(item.primary_image)}
                     alt={item.title}
+                    onError={(e) => {
+                      (e.currentTarget as HTMLImageElement).src = "/demo-items/books-notes.svg";
+                    }}
                     style={{ width: "100%", height: "100%", objectFit: "cover" }}
                   />
                 ) : (
@@ -402,7 +405,7 @@ export function BorrowPage() {
                     Listed by {activeItem.owner_name}
                   </span>
                   <span style={{ fontSize: 12, color: "var(--text-muted)" }}>
-                    Verified SRM Student • {activeItem.pickup_location}
+                    Verified Member • {activeItem.pickup_location}
                   </span>
                 </div>
               </div>

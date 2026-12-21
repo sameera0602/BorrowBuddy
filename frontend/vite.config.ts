@@ -8,13 +8,21 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['favicon.svg', 'favicon-32x32.png', 'apple-touch-icon.png', 'pwa-192x192.png', 'pwa-512x512.png', 'maskable-icon-512x512.png'],
+      includeAssets: [
+        'favicon.svg',
+        'favicon-32x32.png',
+        'apple-touch-icon.png',
+        'pwa-192x192.png',
+        'pwa-512x512.png',
+        'maskable-icon-512x512.png',
+        'demo-items/*.svg'
+      ],
       manifest: {
-        name: 'BorrowBuddy — SRMIST Tiruchirappalli',
+        name: 'BorrowBuddy — Campus Sharing & Peer Support',
         short_name: 'BorrowBuddy',
-        description: 'Student-to-student sharing and academic support marketplace for SRMIST Tiruchirappalli.',
-        theme_color: '#132238',
-        background_color: '#FBF9F4',
+        description: 'Peer-to-peer campus sharing, rentals, negotiation chat, and academic support Progressive Web App.',
+        theme_color: '#172033',
+        background_color: '#F6F7FB',
         display: 'standalone',
         orientation: 'portrait',
         scope: '/',

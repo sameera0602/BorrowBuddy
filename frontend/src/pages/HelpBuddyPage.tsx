@@ -178,7 +178,7 @@ export function HelpBuddyPage() {
       >
         <ShieldAlert size={20} color="var(--primary)" style={{ flexShrink: 0, marginTop: 2 }} />
         <div style={{ fontSize: 13, color: "var(--text-main)", lineHeight: 1.5 }}>
-          <strong>Public Campus Favor Board:</strong> Need a favor, notes, or academic support? Post it here publicly where everyone can find it! Interested peers can direct message (DM) you immediately to chat 1-on-1 in private. <em>All student communications are monitored by campus moderators (Roll SM 471) to ensure safety and academic integrity.</em>
+          <strong>Public Peer Support Board:</strong> Need notes, slide polish, formatting help, or a study buddy? Post your request publicly and interested peers can DM you privately to collaborate. <em>Academic integrity is strictly enforced — tutoring, formatting, and study support only.</em>
         </div>
       </div>
 
