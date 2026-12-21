@@ -28,10 +28,9 @@ router.get("/", async function (req, res) {
         hr.id, hr.requester_id, hr.title, hr.category, hr.description,
         hr.deadline, hr.budget, hr.status, hr.created_at,
         u.full_name AS requester_name, u.college_email AS requester_email, u.department AS requester_dept,
-        COUNT(ho.id) AS offer_count
+        (SELECT COUNT(*) FROM help_offers ho WHERE ho.help_request_id = hr.id) AS offer_count
       FROM help_requests hr
       JOIN users u ON hr.requester_id = u.id
-      LEFT JOIN help_offers ho ON ho.help_request_id = hr.id
       WHERE hr.status = 'open'
     `;
     const params = [];
@@ -47,7 +46,7 @@ router.get("/", async function (req, res) {
       params.push(term, term);
     }
 
-    query += " GROUP BY hr.id ORDER BY hr.created_at DESC LIMIT 50";
+    query += " ORDER BY hr.created_at DESC LIMIT 50";
 
     const [requests] = await db.execute(query, params);
 
