@@ -83,11 +83,9 @@ export function ProfilePage() {
   return (
     <div style={{ maxWidth: 740, margin: "0 auto", display: "flex", flexDirection: "column", gap: 24 }}>
       <div>
-        <h1 style={{ fontSize: 28, fontWeight: 800, color: "var(--primary)", letterSpacing: "-0.02em" }}>
-          Student Profile
-        </h1>
-        <p style={{ fontSize: 14, color: "var(--text-muted)", marginTop: 4 }}>
-          Your verified SRMIST Tiruchirappalli campus account and sharing stats.
+        <h1 style={{ fontSize: 28, fontWeight: 800 }}>Profile</h1>
+        <p style={{ fontSize: 13.5, color: "var(--text-muted)", marginTop: 2, fontWeight: 600 }}>
+          Your account &amp; stats.
         </p>
       </div>
 

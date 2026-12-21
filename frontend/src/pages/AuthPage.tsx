@@ -6,16 +6,10 @@ import {
   AlertCircle,
   ArrowRight,
   ArrowLeft,
-  Sparkles,
   Lock,
   User as UserIcon,
   Mail,
   KeyRound,
-  MessageSquare,
-  ShieldCheck,
-  Smartphone,
-  FlaskConical,
-  Package,
   Play
 } from "lucide-react";
 
@@ -24,7 +18,6 @@ type Screen = "identify" | "login" | "signup" | "otp" | "password";
 export function AuthPage() {
   const { setUser, setCurrentTab, appConfig, demoLogin } = useAuth();
 
-  // Screen & Input States
   const [screen, setScreen] = useState<Screen>("identify");
   const [identifier, setIdentifier] = useState("");
   const [resolvedEmail, setResolvedEmail] = useState("");
@@ -35,7 +28,6 @@ export function AuthPage() {
   const [signupToken, setSignupToken] = useState("");
   const [useOtpVerification, setUseOtpVerification] = useState(false);
 
-  // Feedback States
   const [message, setMessage] = useState("");
   const [isError, setIsError] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -62,13 +54,12 @@ export function AuthPage() {
       await demoLogin();
     } catch (err) {
       setIsError(true);
-      setMessage(err instanceof Error ? err.message : "Could not start demo session.");
+      setMessage(err instanceof Error ? err.message : "Could not open demo.");
     } finally {
       setDemoLoading(false);
     }
   }
 
-  // 1. IDENTIFY EMAIL
   async function handleIdentifySubmit(e: React.FormEvent) {
     e.preventDefault();
     setMessage("");
@@ -76,28 +67,13 @@ export function AuthPage() {
     setLoading(true);
 
     const norm = identifier.trim().toLowerCase().replace(/\s+/g, "");
-    if (!norm) {
-      setIsError(true);
-      setMessage(
-        allowPublic
-          ? "Please enter a valid email address (e.g. you@gmail.com)."
-          : `Please enter your official @${appConfig.collegeDomain} email.`
-      );
-      setLoading(false);
-      return;
-    }
-
     const emailRegex = allowPublic
       ? /^[^\s@]+@[^\s@]+\.[^\s@]+$/
       : new RegExp(`^[^\\s@]+@${appConfig.collegeDomain.replace(/\./g, "\\.")}$`);
 
-    if (!emailRegex.test(norm)) {
+    if (!norm || !emailRegex.test(norm)) {
       setIsError(true);
-      setMessage(
-        allowPublic
-          ? "Please enter a valid email address (Gmail, SRM, or personal email)."
-          : `Only official @${appConfig.collegeDomain} emails are accepted.`
-      );
+      setMessage(allowPublic ? "Enter a valid email." : `Use your @${appConfig.collegeDomain} email.`);
       setLoading(false);
       return;
     }
@@ -105,29 +81,21 @@ export function AuthPage() {
     try {
       const checkRes = await api.checkUser(norm);
       setResolvedEmail(checkRes.email);
-
       if (checkRes.exists) {
         setFullName(checkRes.fullName || "Member");
         setScreen("login");
-        setMessage(`Welcome back, ${checkRes.fullName || "Member"}! Enter your password to continue.`);
       } else {
         setFullName("");
         setScreen("signup");
-        setMessage(
-          allowPublic
-            ? `New account for ${checkRes.email}. Set up your name & password in seconds — or verify via email OTP.`
-            : `New student detected! Enter your name to receive a verification OTP on ${checkRes.email}.`
-        );
       }
     } catch (err) {
       setIsError(true);
-      setMessage(err instanceof Error ? err.message : "Could not check email. Please try again.");
+      setMessage(err instanceof Error ? err.message : "Try again.");
     } finally {
       setLoading(false);
     }
   }
 
-  // 2. SIGNUP (Quick password signup OR OTP email verification)
   async function handleSignupSubmit(e: React.FormEvent) {
     e.preventDefault();
     setMessage("");
@@ -136,17 +104,15 @@ export function AuthPage() {
 
     try {
       const cleanName = fullName.trim();
-      if (cleanName.length < 2) {
-        throw new Error("Please enter your full name (at least 2 characters).");
-      }
+      if (cleanName.length < 2) throw new Error("Enter your name.");
 
       if (useOtpVerification || !allowPublic) {
         await api.register(cleanName, resolvedEmail);
         setScreen("otp");
-        setMessage(`6-digit OTP sent to ${resolvedEmail}. Check your inbox or spam folder.`);
+        setMessage(`Code sent to ${resolvedEmail}.`);
       } else {
         if (password.length < 8 || password.length > 72) {
-          throw new Error("Password must be between 8 and 72 characters.");
+          throw new Error("Password: 8+ characters.");
         }
         const res = await api.quickSignup(cleanName, resolvedEmail, password);
         if (res.success && res.user) {
@@ -156,13 +122,12 @@ export function AuthPage() {
       }
     } catch (err) {
       setIsError(true);
-      setMessage(err instanceof Error ? err.message : "Could not complete signup.");
+      setMessage(err instanceof Error ? err.message : "Signup failed.");
     } finally {
       setLoading(false);
     }
   }
 
-  // 3. VERIFY OTP
   async function handleOtpSubmit(e: React.FormEvent) {
     e.preventDefault();
     setMessage("");
@@ -173,16 +138,14 @@ export function AuthPage() {
       const result = await api.verifyOtp(resolvedEmail, otp.trim());
       setSignupToken(result.signupToken);
       setScreen("password");
-      setMessage("Email verified! Now create your account password.");
     } catch (err) {
       setIsError(true);
-      setMessage(err instanceof Error ? err.message : "Invalid or expired OTP.");
+      setMessage(err instanceof Error ? err.message : "Invalid code.");
     } finally {
       setLoading(false);
     }
   }
 
-  // 4. SET PASSWORD AFTER OTP
   async function handlePasswordSubmit(e: React.FormEvent) {
     e.preventDefault();
     setMessage("");
@@ -190,12 +153,8 @@ export function AuthPage() {
     setLoading(true);
 
     try {
-      if (password.length < 8 || password.length > 72) {
-        throw new Error("Password must be between 8 and 72 characters.");
-      }
-      if (password !== confirmPassword) {
-        throw new Error("Passwords do not match.");
-      }
+      if (password.length < 8 || password.length > 72) throw new Error("Password: 8+ characters.");
+      if (password !== confirmPassword) throw new Error("Passwords don't match.");
 
       await api.setPassword(signupToken, password);
       const loginRes = await api.login(resolvedEmail, password);
@@ -204,17 +163,15 @@ export function AuthPage() {
         setCurrentTab("home");
       } else {
         setScreen("login");
-        setMessage("Account created! Please enter your password to log in.");
       }
     } catch (err) {
       setIsError(true);
-      setMessage(err instanceof Error ? err.message : "Could not create account.");
+      setMessage(err instanceof Error ? err.message : "Could not save password.");
     } finally {
       setLoading(false);
     }
   }
 
-  // 5. PASSWORD LOGIN
   async function handleLoginSubmit(e: React.FormEvent) {
     e.preventDefault();
     setMessage("");
@@ -229,34 +186,11 @@ export function AuthPage() {
       }
     } catch (err) {
       setIsError(true);
-      setMessage(err instanceof Error ? err.message : "Invalid email or password.");
+      setMessage(err instanceof Error ? err.message : "Wrong email or password.");
     } finally {
       setLoading(false);
     }
   }
-
-  const featureHighlights = [
-    {
-      icon: Package,
-      title: "P2P Item Marketplace",
-      desc: "List, search, filter, and book campus gear with double-booking prevention."
-    },
-    {
-      icon: MessageSquare,
-      title: "Direct Chat & Price Negotiation",
-      desc: "Persistent MySQL-backed conversations linked directly to listings & help posts."
-    },
-    {
-      icon: ShieldCheck,
-      title: "Dual-Confirmation Handover",
-      desc: "Both borrower and lender confirm pickup & return using SQL transactions."
-    },
-    {
-      icon: Smartphone,
-      title: "Installable Offline-Ready PWA",
-      desc: "Workbox service worker, app manifest, mobile bottom nav & home-screen install."
-    }
-  ];
 
   return (
     <div
@@ -265,224 +199,192 @@ export function AuthPage() {
         display: "flex",
         alignItems: "center",
         justifyContent: "center",
-        padding: "18px 16px",
-        background: "transparent"
+        padding: "20px 16px"
       }}
     >
       <style>{`
-        .auth-shell {
+        .wallet-auth-grid {
           width: 100%;
-          max-width: 1080px;
+          max-width: 920px;
           display: grid;
           grid-template-columns: 1fr;
-          gap: 24px;
-          align-items: center;
+          gap: 22px;
+          align-items: stretch;
         }
-        @media (min-width: 900px) {
-          .auth-shell {
-            grid-template-columns: 1.14fr 0.86fr;
-            gap: 38px;
+        @media (min-width: 820px) {
+          .wallet-auth-grid {
+            grid-template-columns: 1.05fr 0.95fr;
+            gap: 28px;
           }
         }
-        .auth-hero {
+        .wallet-poster {
           display: none;
         }
-        @media (min-width: 900px) {
-          .auth-hero {
+        @media (min-width: 820px) {
+          .wallet-poster {
             display: flex;
             flex-direction: column;
-            gap: 18px;
+            justify-content: space-between;
           }
         }
       `}</style>
 
-      <div className="auth-shell">
-        {/* LEFT COLUMN: Portfolio Showcase Hero (Desktop) */}
-        <div className="auth-hero">
-          <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+      <div className="wallet-auth-grid">
+        {/* LEFT: Sunny Yellow Editorial Poster Card (echoes MyWallet splash) */}
+        <div
+          className="wallet-poster"
+          style={{
+            background: "var(--accent-yellow)",
+            border: "2.5px solid #141414",
+            borderRadius: "30px",
+            boxShadow: "6px 6px 0 #141414",
+            padding: "28px",
+            position: "relative",
+            overflow: "hidden"
+          }}
+        >
+          {/* Top pill row */}
+          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
             <span
               style={{
-                display: "inline-flex",
-                alignItems: "center",
-                gap: 6,
-                padding: "6px 12px",
+                background: "#FFFFFF",
+                border: "2px solid #141414",
                 borderRadius: 999,
-                background: "var(--accent-yellow-light)",
-                color: "var(--accent-yellow-text)",
-                fontSize: 11.5,
+                padding: "4px 12px",
+                fontSize: 11,
                 fontWeight: 800,
-                letterSpacing: "0.06em",
-                border: "1px solid rgba(245, 158, 11, 0.3)"
+                boxShadow: "2px 2px 0 #141414"
               }}
             >
-              <FlaskConical size={13} />
-              BETA • TESTING PHASE
+              BETA
             </span>
-            <span className="campus-pill">OPEN FOR EVALUATION</span>
+            <span
+              style={{
+                background: "var(--accent-green)",
+                color: "#FFFFFF",
+                border: "2px solid #141414",
+                borderRadius: 999,
+                padding: "4px 12px",
+                fontSize: 11,
+                fontWeight: 800,
+                boxShadow: "2px 2px 0 #141414"
+              }}
+            >
+              PWA READY
+            </span>
           </div>
 
-          <div>
+          {/* Hand-drawn Playful Hands Passing Item Card SVG */}
+          <div style={{ margin: "12px auto", width: "100%", maxWidth: 340 }}>
+            <svg viewBox="0 0 360 220" width="100%" height="auto" aria-hidden="true">
+              {/* Sparkles */}
+              <path d="M58 28 L61 40 L73 43 L61 46 L58 58 L55 46 L43 43 L55 40 Z" fill="none" stroke="#141414" strokeWidth="2.5" strokeLinejoin="round"/>
+              <path d="M298 20 L300 29 L309 31 L300 33 L298 42 L296 33 L287 31 L296 29 Z" fill="#FFFFFF" stroke="#141414" strokeWidth="2" strokeLinejoin="round"/>
+              <circle cx="315" cy="175" r="7" fill="#EA6F55" stroke="#141414" strokeWidth="2.5"/>
+              <circle cx="48" cy="172" r="9" fill="#82B34B" stroke="#141414" strokeWidth="2.5"/>
+
+              {/* Tilted Campus Pass Card */}
+              <g transform="rotate(-10 180 110)">
+                <rect x="76" y="48" width="208" height="124" rx="20" fill="#141414" transform="translate(5, 6)"/>
+                <rect x="76" y="48" width="208" height="124" rx="20" fill="#7B88D8" stroke="#141414" strokeWidth="3.5"/>
+                <rect x="96" y="70" width="46" height="32" rx="8" fill="#F6B83C" stroke="#141414" strokeWidth="2.5"/>
+                <circle cx="242" cy="84" r="13" fill="#EA6F55" stroke="#141414" strokeWidth="2.5"/>
+                <circle cx="258" cy="84" r="13" fill="#82B34B" stroke="#141414" strokeWidth="2.5" opacity="0.92"/>
+                <text x="98" y="138" fontFamily="system-ui, sans-serif" fontSize="21" fontWeight="800" fill="#FFFFFF">BorrowPass</text>
+                <text x="98" y="156" fontFamily="system-ui, sans-serif" fontSize="11.5" fontWeight="700" fill="#E8EBFA">8 ITEMS • 5 HELP POSTS</text>
+              </g>
+
+              {/* Left hand sleeve (coral stripe) */}
+              <g>
+                <rect x="-12" y="122" width="76" height="36" rx="14" fill="#EA6F55" stroke="#141414" strokeWidth="3"/>
+                <path d="M56 126 C78 122, 92 128, 92 138 C92 148, 78 154, 56 152 Z" fill="#FBD3C1" stroke="#141414" strokeWidth="3"/>
+              </g>
+
+              {/* Right hand sleeve (white cuff) */}
+              <g>
+                <rect x="296" y="76" width="76" height="36" rx="14" fill="#FFFFFF" stroke="#141414" strokeWidth="3"/>
+                <path d="M304 80 C282 76, 268 82, 268 92 C268 102, 282 108, 304 106 Z" fill="#FBD3C1" stroke="#141414" strokeWidth="3"/>
+              </g>
+            </svg>
+          </div>
+
+          {/* Crisp Display Title */}
+          <div style={{ textAlign: "center" }}>
             <h1
               style={{
-                fontSize: "clamp(34px, 4vw, 48px)",
-                fontWeight: 700,
-                lineHeight: 1.08,
-                letterSpacing: "-0.04em",
-                color: "var(--ink)"
+                fontSize: 44,
+                fontWeight: 800,
+                lineHeight: 1.0,
+                color: "var(--primary)",
+                WebkitTextStroke: "2px #141414",
+                textShadow: "3px 3px 0 #141414",
+                letterSpacing: "-0.03em"
               }}
             >
-              Borrow smart.<br />
-              <span style={{ color: "var(--primary)" }}>Share faster</span> on campus.
+              BorrowBuddy
             </h1>
             <p
               style={{
-                fontSize: 15.5,
-                color: "var(--text-muted)",
-                marginTop: 14,
-                lineHeight: 1.65,
-                maxWidth: 500
+                fontSize: 15,
+                fontWeight: 700,
+                color: "#141414",
+                marginTop: 10
               }}
             >
-              <strong>BorrowBuddy</strong> is a full-stack peer-to-peer rental marketplace & academic support Progressive Web App built originally for SRMIST Tiruchirappalli — currently in open <strong>Beta Testing Phase</strong> so anyone with Gmail or any email can explore every workflow.
+              Borrow, lend &amp; study on campus.
             </p>
-          </div>
-
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
-            {featureHighlights.map((item, i) => {
-              const Icon = item.icon;
-              return (
-                <div
-                  key={i}
-                  style={{
-                    background: "rgba(255,255,255,0.78)",
-                    backdropFilter: "blur(10px)",
-                    border: "1px solid var(--border-color)",
-                    borderRadius: "var(--radius-lg)",
-                    padding: "16px",
-                    boxShadow: "var(--shadow-sm)"
-                  }}
-                >
-                  <div
-                    style={{
-                      width: 34,
-                      height: 34,
-                      borderRadius: 10,
-                      background: "var(--primary-light)",
-                      color: "var(--primary)",
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      marginBottom: 10
-                    }}
-                  >
-                    <Icon size={18} />
-                  </div>
-                  <div style={{ fontSize: 13.5, fontWeight: 700, color: "var(--ink)" }}>{item.title}</div>
-                  <div style={{ fontSize: 12, color: "var(--text-muted)", marginTop: 4, lineHeight: 1.45 }}>
-                    {item.desc}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-
-          {/* Tech Stack Pills */}
-          <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
-            <span style={{ fontSize: 11.5, fontWeight: 700, color: "var(--text-subtle)", marginRight: 4, letterSpacing: "0.06em" }}>
-              STACK:
-            </span>
-            {["React 19", "TypeScript", "Node.js", "Express 5", "MySQL", "JWT + bcrypt", "PWA / Workbox"].map((tech) => (
-              <span
-                key={tech}
-                style={{
-                  fontSize: 11.5,
-                  fontWeight: 600,
-                  color: "var(--ink)",
-                  background: "rgba(255,255,255,0.85)",
-                  border: "1px solid var(--border-color)",
-                  padding: "4px 10px",
-                  borderRadius: 999
-                }}
-              >
-                {tech}
-              </span>
-            ))}
           </div>
         </div>
 
-        {/* RIGHT COLUMN: Auth Card */}
+        {/* RIGHT: Clean Outlined Sign-In Card */}
         <div
-          className="bb-card"
+          className="bb-card-flat"
           style={{
-            width: "100%",
-            maxWidth: 450,
-            margin: "0 auto",
-            padding: "24px 24px",
-            position: "relative"
+            padding: "32px 26px",
+            display: "flex",
+            flexDirection: "column",
+            justifyContent: "center"
           }}
         >
-          {/* Brand Header */}
+          {/* Mobile / Compact Brand Header */}
           <div style={{ textAlign: "center", marginBottom: 22 }}>
             <div
               style={{
-                width: 50,
-                height: 50,
-                borderRadius: "15px",
-                background: "var(--ink)",
-                color: "#A7F3D0",
+                width: 48,
+                height: 48,
+                borderRadius: 14,
+                background: "var(--accent-yellow)",
+                border: "2.5px solid #141414",
+                boxShadow: "3px 3px 0 #141414",
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "center",
-                fontSize: 22,
                 fontWeight: 800,
-                margin: "0 auto 10px",
-                boxShadow: "0 8px 24px rgba(23, 32, 51, 0.16)",
+                fontSize: 20,
+                margin: "0 auto 12px",
                 fontFamily: "var(--font-display)"
               }}
             >
               BB
             </div>
-            <h2 style={{ fontSize: 26, fontWeight: 700, color: "var(--text-main)", letterSpacing: "-0.03em" }}>
-              BorrowBuddy
+            <h2 style={{ fontSize: 26, fontWeight: 800, color: "#141414" }}>
+              {screen === "identify"
+                ? "Let's go"
+                : screen === "login"
+                ? "Welcome back"
+                : screen === "signup"
+                ? "Create account"
+                : screen === "otp"
+                ? "Check email"
+                : "Set password"}
             </h2>
-            <p style={{ fontSize: 13, color: "var(--text-muted)", marginTop: 2 }}>
-              Campus Sharing & Peer Support PWA
+            <p style={{ fontSize: 13.5, color: "var(--text-muted)", marginTop: 4, fontWeight: 500 }}>
+              {screen === "identify"
+                ? allowPublic
+                  ? "Gmail or college email works."
+                  : `Use @${appConfig.collegeDomain}`
+                : resolvedEmail}
             </p>
-            <div style={{ marginTop: 10, display: "flex", justifyContent: "center", gap: 6, flexWrap: "wrap" }}>
-              <span
-                style={{
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: 5,
-                  padding: "4px 10px",
-                  borderRadius: 999,
-                  background: "var(--accent-yellow-light)",
-                  color: "var(--accent-yellow-text)",
-                  fontSize: 10.5,
-                  fontWeight: 800,
-                  letterSpacing: "0.05em"
-                }}
-              >
-                <FlaskConical size={11} />
-                BETA TESTING
-              </span>
-              <span
-                style={{
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: 5,
-                  padding: "4px 10px",
-                  borderRadius: 999,
-                  background: "var(--accent-green-light)",
-                  color: "var(--accent-green-text)",
-                  fontSize: 10.5,
-                  fontWeight: 800,
-                  letterSpacing: "0.05em"
-                }}
-              >
-                {allowPublic ? "GMAIL & ALL EMAILS OPEN" : `@${appConfig.collegeDomain}`}
-              </span>
-            </div>
           </div>
 
           {/* Feedback Banner */}
@@ -490,85 +392,65 @@ export function AuthPage() {
             <div
               style={{
                 display: "flex",
-                alignItems: "flex-start",
-                gap: 9,
-                padding: "11px 13px",
+                alignItems: "center",
+                gap: 8,
+                padding: "10px 12px",
                 borderRadius: "var(--radius-md)",
+                border: "2px solid #141414",
                 background: isError ? "var(--accent-coral-light)" : "var(--accent-green-light)",
-                color: isError ? "var(--accent-coral-text)" : "var(--accent-green-text)",
+                color: "#141414",
                 fontSize: 12.5,
-                fontWeight: 600,
-                lineHeight: 1.45,
+                fontWeight: 700,
                 marginBottom: 16
               }}
             >
-              {isError ? (
-                <AlertCircle size={17} style={{ flexShrink: 0, marginTop: 1 }} />
-              ) : (
-                <CheckCircle2 size={17} style={{ flexShrink: 0, marginTop: 1 }} />
-              )}
+              {isError ? <AlertCircle size={16} /> : <CheckCircle2 size={16} />}
               <span>{message}</span>
             </div>
           )}
 
-          {/* 1. IDENTIFY SCREEN */}
+          {/* 1. IDENTIFY */}
           {screen === "identify" && (
             <div>
-              {/* Instant 1-click Demo Button */}
               {appConfig.demoMode && (
-                <div style={{ marginBottom: 18 }}>
+                <div style={{ marginBottom: 16 }}>
                   <button
                     type="button"
                     onClick={handleDemoAccess}
                     disabled={demoLoading}
-                    style={{
-                      width: "100%",
-                      padding: "13px 18px",
-                      borderRadius: "var(--radius-md)",
-                      background: "linear-gradient(135deg, #172033 0%, #2D235A 100%)",
-                      color: "#FFFFFF",
-                      fontWeight: 700,
-                      fontSize: 14,
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      gap: 8,
-                      boxShadow: "0 10px 24px -6px rgba(23, 32, 51, 0.35)"
-                    }}
+                    className="bb-btn-yellow"
+                    style={{ width: "100%", padding: "13px 20px", fontSize: 15 }}
                   >
-                    <Play size={16} fill="#A7F3D0" color="#A7F3D0" />
-                    <span>{demoLoading ? "Launching Demo..." : "Try Instant Demo (No Signup)"}</span>
+                    <Play size={16} fill="#141414" />
+                    <span>{demoLoading ? "Opening..." : "Try Demo"}</span>
                   </button>
-                  <p style={{ fontSize: 11.5, color: "var(--text-muted)", textAlign: "center", marginTop: 7 }}>
-                    Pre-loaded with sample listings, active chat & booking flow.
-                  </p>
 
                   <div
                     style={{
                       display: "flex",
                       alignItems: "center",
                       gap: 10,
-                      margin: "18px 0 14px",
-                      color: "var(--text-subtle)",
-                      fontSize: 11.5,
-                      fontWeight: 700
+                      margin: "16px 0",
+                      fontSize: 12,
+                      fontWeight: 700,
+                      color: "var(--text-subtle)"
                     }}
                   >
-                    <span style={{ flex: 1, height: 1, background: "var(--border-color)" }} />
-                    <span>OR SIGN IN WITH EMAIL</span>
-                    <span style={{ flex: 1, height: 1, background: "var(--border-color)" }} />
+                    <span style={{ flex: 1, height: 1.5, background: "rgba(20,20,20,0.16)" }} />
+                    <span>or</span>
+                    <span style={{ flex: 1, height: 1.5, background: "rgba(20,20,20,0.16)" }} />
                   </div>
                 </div>
               )}
 
               <form onSubmit={handleIdentifySubmit}>
                 <div className="form-group">
-                  <label>Email Address</label>
+                  <label>Email</label>
                   <div style={{ position: "relative" }}>
                     <input
                       type="email"
                       className="form-input"
-                      placeholder={allowPublic ? "e.g. you@gmail.com or sm4557@srmist.edu.in" : "e.g. sm4557@srmist.edu.in"}
+                      placeholder={allowPublic ? "you@gmail.com" : "sm4557@srmist.edu.in"}
                       value={identifier}
                       onChange={(e) => setIdentifier(e.target.value)}
                       required
@@ -576,406 +458,266 @@ export function AuthPage() {
                     />
                     <Mail
                       size={18}
-                      style={{
-                        position: "absolute",
-                        left: 14,
-                        top: "50%",
-                        transform: "translateY(-50%)",
-                        color: "var(--text-subtle)"
-                      }}
+                      style={{ position: "absolute", left: 13, top: "50%", transform: "translateY(-50%)", color: "#141414" }}
                     />
                   </div>
-                  <p style={{ fontSize: 11.5, color: "var(--text-muted)", marginTop: 3 }}>
-                    {allowPublic
-                      ? "Any Gmail, work, or college email works during beta testing — no SRM ID needed."
-                      : `Use your official @${appConfig.collegeDomain} college email.`}
-                  </p>
                 </div>
 
                 <button
                   type="submit"
                   className="bb-btn-primary"
-                  style={{ width: "100%", marginTop: 4 }}
+                  style={{ width: "100%", padding: "13px 20px", fontSize: 15 }}
                   disabled={loading}
                 >
-                  {loading ? "Checking email..." : (
-                    <>
-                      <span>Continue with Email</span>
-                      <ArrowRight size={17} />
-                    </>
-                  )}
+                  <span>{loading ? "Checking..." : "Continue"}</span>
+                  <ArrowRight size={17} />
                 </button>
               </form>
 
-              <div
-                style={{
-                  marginTop: 18,
-                  padding: "11px 13px",
-                  borderRadius: "var(--radius-md)",
-                  background: "var(--bg-canvas)",
-                  border: "1px solid var(--border-color)",
-                  fontSize: 11.5,
-                  color: "var(--text-muted)",
-                  lineHeight: 1.5
-                }}
-              >
-                <strong style={{ color: "var(--ink)" }}>Testing Phase Note:</strong> New listings publish instantly without waiting for approval so you can test the entire marketplace, chat, and handover flow end-to-end.
+              <div style={{ display: "flex", justifyContent: "center", gap: 8, marginTop: 18, flexWrap: "wrap" }}>
+                <span
+                  style={{
+                    fontSize: 11,
+                    fontWeight: 700,
+                    padding: "3px 10px",
+                    borderRadius: 999,
+                    background: "var(--accent-yellow-light)",
+                    border: "1.5px solid #141414"
+                  }}
+                >
+                  Beta Testing
+                </span>
+                <span
+                  style={{
+                    fontSize: 11,
+                    fontWeight: 700,
+                    padding: "3px 10px",
+                    borderRadius: 999,
+                    background: "var(--accent-green-light)",
+                    border: "1.5px solid #141414"
+                  }}
+                >
+                  Instant Publish
+                </span>
               </div>
             </div>
           )}
 
-          {/* 2. LOGIN SCREEN */}
+          {/* 2. LOGIN */}
           {screen === "login" && (
-            <div>
-              <div style={{ marginBottom: 18 }}>
-                <div style={{ display: "inline-flex", alignItems: "center", gap: 6, background: "var(--primary-light)", color: "var(--primary)", padding: "4px 10px", borderRadius: 999, fontSize: 11.5, fontWeight: 700, marginBottom: 8 }}>
-                  <CheckCircle2 size={13} />
-                  <span>Account Found</span>
+            <form onSubmit={handleLoginSubmit}>
+              <div className="form-group">
+                <label>Password</label>
+                <div style={{ position: "relative" }}>
+                  <input
+                    type="password"
+                    className="form-input"
+                    placeholder="Your password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    required
+                    autoFocus
+                    style={{ paddingLeft: 42 }}
+                  />
+                  <Lock
+                    size={18}
+                    style={{ position: "absolute", left: 13, top: "50%", transform: "translateY(-50%)", color: "#141414" }}
+                  />
                 </div>
-                <h3 style={{ fontSize: 21, fontWeight: 700, color: "var(--text-main)" }}>
-                  Welcome back, {fullName}!
-                </h3>
-                <p style={{ fontSize: 13, color: "var(--text-muted)", marginTop: 3 }}>
-                  Enter your password for <strong>{resolvedEmail}</strong>
-                </p>
               </div>
 
-              <form onSubmit={handleLoginSubmit}>
-                <div className="form-group">
-                  <label>Password</label>
-                  <div style={{ position: "relative" }}>
-                    <input
-                      type="password"
-                      className="form-input"
-                      placeholder="Enter your password"
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      required
-                      autoFocus
-                      style={{ paddingLeft: 42 }}
-                    />
-                    <Lock
-                      size={18}
-                      style={{
-                        position: "absolute",
-                        left: 14,
-                        top: "50%",
-                        transform: "translateY(-50%)",
-                        color: "var(--text-subtle)"
-                      }}
-                    />
-                  </div>
-                </div>
+              <button type="submit" className="bb-btn-primary" style={{ width: "100%" }} disabled={loading}>
+                <span>{loading ? "Signing in..." : "Log In"}</span>
+                <ArrowRight size={17} />
+              </button>
 
-                <button
-                  type="submit"
-                  className="bb-btn-primary"
-                  style={{ width: "100%", marginTop: 6 }}
-                  disabled={loading}
-                >
-                  {loading ? "Signing in..." : (
-                    <>
-                      <span>Log In to BorrowBuddy</span>
-                      <ArrowRight size={17} />
-                    </>
-                  )}
-                </button>
-              </form>
-
-              <div style={{ marginTop: 18, textAlign: "center" }}>
+              <div style={{ marginTop: 16, textAlign: "center" }}>
                 <button
                   type="button"
                   onClick={resetToIdentify}
-                  style={{ display: "inline-flex", alignItems: "center", gap: 6, color: "var(--text-muted)", fontSize: 12.5, fontWeight: 600 }}
+                  style={{ display: "inline-flex", alignItems: "center", gap: 5, fontSize: 13, fontWeight: 700 }}
                 >
                   <ArrowLeft size={14} />
-                  <span>Use a different email</span>
+                  <span>Back</span>
                 </button>
               </div>
-            </div>
+            </form>
           )}
 
-          {/* 3. SIGNUP SCREEN */}
+          {/* 3. SIGNUP */}
           {screen === "signup" && (
-            <div>
-              <div style={{ marginBottom: 16 }}>
-                <div style={{ display: "inline-flex", alignItems: "center", gap: 6, background: "var(--accent-green-light)", color: "var(--accent-green-text)", padding: "4px 10px", borderRadius: 999, fontSize: 11.5, fontWeight: 700, marginBottom: 8 }}>
-                  <Sparkles size={13} />
-                  <span>Create Account</span>
-                </div>
-                <h3 style={{ fontSize: 21, fontWeight: 700, color: "var(--text-main)" }}>
-                  Join BorrowBuddy Beta
-                </h3>
-                <p style={{ fontSize: 13, color: "var(--text-muted)", marginTop: 3 }}>
-                  Signing up with <strong>{resolvedEmail}</strong>
-                </p>
-              </div>
-
-              <form onSubmit={handleSignupSubmit}>
-                <div className="form-group">
-                  <label>Full Name</label>
-                  <div style={{ position: "relative" }}>
-                    <input
-                      type="text"
-                      className="form-input"
-                      placeholder="e.g. Priya Sharma"
-                      value={fullName}
-                      onChange={(e) => setFullName(e.target.value)}
-                      required
-                      autoFocus
-                      maxLength={100}
-                      style={{ paddingLeft: 42 }}
-                    />
-                    <UserIcon
-                      size={18}
-                      style={{
-                        position: "absolute",
-                        left: 14,
-                        top: "50%",
-                        transform: "translateY(-50%)",
-                        color: "var(--text-subtle)"
-                      }}
-                    />
-                  </div>
-                </div>
-
-                {!useOtpVerification && allowPublic && (
-                  <div className="form-group">
-                    <label>Create Password (8+ characters)</label>
-                    <div style={{ position: "relative" }}>
-                      <input
-                        type="password"
-                        className="form-input"
-                        placeholder="Choose a secure password"
-                        value={password}
-                        onChange={(e) => setPassword(e.target.value)}
-                        minLength={8}
-                        maxLength={72}
-                        required
-                        style={{ paddingLeft: 42 }}
-                      />
-                      <Lock
-                        size={18}
-                        style={{
-                          position: "absolute",
-                          left: 14,
-                          top: "50%",
-                          transform: "translateY(-50%)",
-                          color: "var(--text-subtle)"
-                        }}
-                      />
-                    </div>
-                  </div>
-                )}
-
-                {allowPublic && (
-                  <label
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      gap: 8,
-                      fontSize: 12,
-                      color: "var(--text-muted)",
-                      marginBottom: 14,
-                      cursor: "pointer"
-                    }}
-                  >
-                    <input
-                      type="checkbox"
-                      checked={useOtpVerification}
-                      onChange={(e) => setUseOtpVerification(e.target.checked)}
-                    />
-                    <span>Verify my email with a 6-digit SMTP OTP code instead</span>
-                  </label>
-                )}
-
-                <button
-                  type="submit"
-                  className="bb-btn-primary"
-                  style={{ width: "100%", marginTop: 4 }}
-                  disabled={loading}
-                >
-                  {loading
-                    ? useOtpVerification || !allowPublic
-                      ? "Sending OTP..."
-                      : "Creating account..."
-                    : useOtpVerification || !allowPublic
-                    ? "Send Verification OTP →"
-                    : "Create Account & Enter →"}
-                </button>
-              </form>
-
-              <div style={{ marginTop: 18, textAlign: "center" }}>
-                <button
-                  type="button"
-                  onClick={resetToIdentify}
-                  style={{ display: "inline-flex", alignItems: "center", gap: 6, color: "var(--text-muted)", fontSize: 12.5, fontWeight: 600 }}
-                >
-                  <ArrowLeft size={14} />
-                  <span>Change email</span>
-                </button>
-              </div>
-            </div>
-          )}
-
-          {/* 4. OTP SCREEN */}
-          {screen === "otp" && (
-            <div>
-              <div style={{ marginBottom: 18 }}>
-                <div style={{ display: "inline-flex", alignItems: "center", gap: 6, background: "var(--primary-light)", color: "var(--primary)", padding: "4px 10px", borderRadius: 999, fontSize: 11.5, fontWeight: 700, marginBottom: 8 }}>
-                  <Mail size={13} />
-                  <span>Check Your Inbox</span>
-                </div>
-                <h3 style={{ fontSize: 21, fontWeight: 700, color: "var(--text-main)" }}>
-                  Enter Verification Code
-                </h3>
-                <p style={{ fontSize: 13, color: "var(--text-muted)", marginTop: 3 }}>
-                  We sent a 6-digit code to <strong>{resolvedEmail}</strong>.
-                </p>
-              </div>
-
-              <form onSubmit={handleOtpSubmit}>
-                <div className="form-group">
-                  <label>6-Digit OTP Code</label>
+            <form onSubmit={handleSignupSubmit}>
+              <div className="form-group">
+                <label>Full Name</label>
+                <div style={{ position: "relative" }}>
                   <input
                     type="text"
                     className="form-input"
-                    placeholder="• • • • • •"
-                    value={otp}
-                    onChange={(e) => setOtp(e.target.value)}
-                    inputMode="numeric"
-                    maxLength={6}
+                    placeholder="Your name"
+                    value={fullName}
+                    onChange={(e) => setFullName(e.target.value)}
                     required
                     autoFocus
-                    style={{
-                      fontSize: 22,
-                      letterSpacing: "0.25em",
-                      textAlign: "center",
-                      fontFamily: "var(--font-display)",
-                      fontWeight: 700
-                    }}
+                    maxLength={100}
+                    style={{ paddingLeft: 42 }}
                   />
-                  <p style={{ fontSize: 12, color: "var(--text-muted)", marginTop: 4, textAlign: "center" }}>
-                    Code expires in 5 minutes.
-                  </p>
+                  <UserIcon
+                    size={18}
+                    style={{ position: "absolute", left: 13, top: "50%", transform: "translateY(-50%)", color: "#141414" }}
+                  />
                 </div>
-
-                <button
-                  type="submit"
-                  className="bb-btn-primary"
-                  style={{ width: "100%", marginTop: 6 }}
-                  disabled={loading}
-                >
-                  {loading ? "Verifying..." : "Verify Code & Continue →"}
-                </button>
-              </form>
-
-              <div style={{ marginTop: 18, textAlign: "center" }}>
-                <button
-                  type="button"
-                  onClick={resetToIdentify}
-                  style={{ display: "inline-flex", alignItems: "center", gap: 6, color: "var(--text-muted)", fontSize: 12.5, fontWeight: 600 }}
-                >
-                  <ArrowLeft size={14} />
-                  <span>Start Over</span>
-                </button>
-              </div>
-            </div>
-          )}
-
-          {/* 5. PASSWORD SCREEN (after OTP) */}
-          {screen === "password" && (
-            <div>
-              <div style={{ marginBottom: 18 }}>
-                <div style={{ display: "inline-flex", alignItems: "center", gap: 6, background: "var(--accent-green-light)", color: "var(--accent-green-text)", padding: "4px 10px", borderRadius: 999, fontSize: 11.5, fontWeight: 700, marginBottom: 8 }}>
-                  <KeyRound size={13} />
-                  <span>Final Step</span>
-                </div>
-                <h3 style={{ fontSize: 21, fontWeight: 700, color: "var(--text-main)" }}>
-                  Create Password
-                </h3>
-                <p style={{ fontSize: 13, color: "var(--text-muted)", marginTop: 3 }}>
-                  Set a secure password for your BorrowBuddy account.
-                </p>
               </div>
 
-              <form onSubmit={handlePasswordSubmit}>
+              {!useOtpVerification && allowPublic && (
                 <div className="form-group">
-                  <label>New Password (8+ characters)</label>
+                  <label>Password (8+ chars)</label>
                   <div style={{ position: "relative" }}>
                     <input
                       type="password"
                       className="form-input"
-                      placeholder="Enter new password"
+                      placeholder="Create a password"
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       minLength={8}
                       maxLength={72}
                       required
-                      autoFocus
                       style={{ paddingLeft: 42 }}
                     />
                     <Lock
                       size={18}
-                      style={{
-                        position: "absolute",
-                        left: 14,
-                        top: "50%",
-                        transform: "translateY(-50%)",
-                        color: "var(--text-subtle)"
-                      }}
+                      style={{ position: "absolute", left: 13, top: "50%", transform: "translateY(-50%)", color: "#141414" }}
                     />
                   </div>
                 </div>
+              )}
 
-                <div className="form-group">
-                  <label>Confirm Password</label>
-                  <div style={{ position: "relative" }}>
-                    <input
-                      type="password"
-                      className="form-input"
-                      placeholder="Re-type password"
-                      value={confirmPassword}
-                      onChange={(e) => setConfirmPassword(e.target.value)}
-                      minLength={8}
-                      maxLength={72}
-                      required
-                      style={{ paddingLeft: 42 }}
-                    />
-                    <Lock
-                      size={18}
-                      style={{
-                        position: "absolute",
-                        left: 14,
-                        top: "50%",
-                        transform: "translateY(-50%)",
-                        color: "var(--text-subtle)"
-                      }}
-                    />
-                  </div>
-                </div>
-
-                <button
-                  type="submit"
-                  className="bb-btn-primary"
-                  style={{ width: "100%", marginTop: 6 }}
-                  disabled={loading}
+              {allowPublic && (
+                <label
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 8,
+                    fontSize: 12.5,
+                    fontWeight: 600,
+                    marginBottom: 14,
+                    cursor: "pointer"
+                  }}
                 >
-                  {loading ? "Creating account..." : "Complete & Enter BorrowBuddy →"}
-                </button>
-              </form>
+                  <input
+                    type="checkbox"
+                    checked={useOtpVerification}
+                    onChange={(e) => setUseOtpVerification(e.target.checked)}
+                  />
+                  <span>Verify via email OTP</span>
+                </label>
+              )}
 
-              <div style={{ marginTop: 18, textAlign: "center" }}>
+              <button type="submit" className="bb-btn-primary" style={{ width: "100%" }} disabled={loading}>
+                {loading
+                  ? "Working..."
+                  : useOtpVerification || !allowPublic
+                  ? "Send OTP"
+                  : "Create Account"}
+              </button>
+
+              <div style={{ marginTop: 16, textAlign: "center" }}>
                 <button
                   type="button"
                   onClick={resetToIdentify}
-                  style={{ display: "inline-flex", alignItems: "center", gap: 6, color: "var(--text-muted)", fontSize: 12.5, fontWeight: 600 }}
+                  style={{ display: "inline-flex", alignItems: "center", gap: 5, fontSize: 13, fontWeight: 700 }}
                 >
                   <ArrowLeft size={14} />
-                  <span>Start Over</span>
+                  <span>Back</span>
                 </button>
               </div>
-            </div>
+            </form>
+          )}
+
+          {/* 4. OTP */}
+          {screen === "otp" && (
+            <form onSubmit={handleOtpSubmit}>
+              <div className="form-group">
+                <label>6-Digit Code</label>
+                <input
+                  type="text"
+                  className="form-input"
+                  placeholder="000000"
+                  value={otp}
+                  onChange={(e) => setOtp(e.target.value)}
+                  inputMode="numeric"
+                  maxLength={6}
+                  required
+                  autoFocus
+                  style={{
+                    fontSize: 24,
+                    letterSpacing: "0.28em",
+                    textAlign: "center",
+                    fontFamily: "var(--font-display)",
+                    fontWeight: 800
+                  }}
+                />
+              </div>
+
+              <button type="submit" className="bb-btn-primary" style={{ width: "100%" }} disabled={loading}>
+                {loading ? "Checking..." : "Verify"}
+              </button>
+
+              <div style={{ marginTop: 16, textAlign: "center" }}>
+                <button
+                  type="button"
+                  onClick={resetToIdentify}
+                  style={{ display: "inline-flex", alignItems: "center", gap: 5, fontSize: 13, fontWeight: 700 }}
+                >
+                  <ArrowLeft size={14} />
+                  <span>Start over</span>
+                </button>
+              </div>
+            </form>
+          )}
+
+          {/* 5. PASSWORD */}
+          {screen === "password" && (
+            <form onSubmit={handlePasswordSubmit}>
+              <div className="form-group">
+                <label>New Password</label>
+                <div style={{ position: "relative" }}>
+                  <input
+                    type="password"
+                    className="form-input"
+                    placeholder="8+ characters"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    minLength={8}
+                    maxLength={72}
+                    required
+                    autoFocus
+                    style={{ paddingLeft: 42 }}
+                  />
+                  <KeyRound
+                    size={18}
+                    style={{ position: "absolute", left: 13, top: "50%", transform: "translateY(-50%)", color: "#141414" }}
+                  />
+                </div>
+              </div>
+
+              <div className="form-group">
+                <label>Confirm Password</label>
+                <input
+                  type="password"
+                  className="form-input"
+                  placeholder="Repeat password"
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  minLength={8}
+                  maxLength={72}
+                  required
+                />
+              </div>
+
+              <button type="submit" className="bb-btn-primary" style={{ width: "100%" }} disabled={loading}>
+                {loading ? "Saving..." : "Finish"}
+              </button>
+            </form>
           )}
         </div>
       </div>

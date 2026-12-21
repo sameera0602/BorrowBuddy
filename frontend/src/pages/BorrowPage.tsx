@@ -85,11 +85,9 @@ export function BorrowPage() {
     <div style={{ display: "flex", flexDirection: "column", gap: 24 }}>
       {/* Page Header */}
       <div>
-        <h1 style={{ fontSize: 28, fontWeight: 800, color: "var(--primary)", letterSpacing: "-0.02em" }}>
-          Campus Item Marketplace
-        </h1>
-        <p style={{ fontSize: 14, color: "var(--text-muted)", marginTop: 4 }}>
-          Borrow verified gear, lab supplies, and notes directly from fellow SRM students.
+        <h1 style={{ fontSize: 28, fontWeight: 800 }}>Borrow</h1>
+        <p style={{ fontSize: 13.5, color: "var(--text-muted)", marginTop: 2, fontWeight: 600 }}>
+          Gear, lab kits &amp; notes near you.
         </p>
       </div>
 
@@ -104,7 +102,7 @@ export function BorrowPage() {
             <input
               type="text"
               className="form-input"
-              placeholder="Search by item name, notes subject, lab gear, or pickup location..."
+              placeholder="Search items or pickup spot..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               style={{ paddingLeft: 42 }}

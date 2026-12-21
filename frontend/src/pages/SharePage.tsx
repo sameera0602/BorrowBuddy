@@ -88,46 +88,16 @@ export function SharePage() {
             <CheckCircle2 size={34} />
           </div>
 
-          <h2 style={{ fontSize: 24, fontWeight: 800, color: "var(--primary)" }}>
-            {autoApprove ? "Listing Published Live!" : "Listing Submitted!"}
+          <h2 style={{ fontSize: 24, fontWeight: 800 }}>
+            {autoApprove ? "It's live!" : "Submitted!"}
           </h2>
-          <p style={{ fontSize: 14.5, color: "var(--text-muted)", marginTop: 10, lineHeight: 1.6 }}>
+          <p style={{ fontSize: 14, color: "var(--text-muted)", marginTop: 8, fontWeight: 600 }}>
             {autoApprove
-              ? "Your item is saved in MySQL and is immediately visible on the Borrow marketplace (Beta Testing Mode — instant publish enabled)."
-              : "Your item has been safely saved and is queued for moderator review before appearing in the public marketplace."}
+              ? "Your item is now on the marketplace."
+              : "Waiting for quick review."}
           </p>
 
-          <div
-            style={{
-              background: "var(--bg-canvas)",
-              borderRadius: "var(--radius-md)",
-              padding: "16px",
-              marginTop: 24,
-              marginBottom: 24,
-              fontSize: 13,
-              color: "var(--text-muted)",
-              textAlign: "left"
-            }}
-          >
-            <strong>What happens next?</strong>
-            <ul style={{ paddingLeft: 18, marginTop: 6, display: "flex", flexDirection: "column", gap: 4 }}>
-              {autoApprove ? (
-                <>
-                  <li>Your listing is already live on the Browse Marketplace.</li>
-                  <li>Members can request to borrow or message you directly to negotiate.</li>
-                  <li>You can manage or withdraw it anytime under My Lending.</li>
-                </>
-              ) : (
-                <>
-                  <li>A moderator verifies the uploaded photos and rental terms.</li>
-                  <li>Once approved, your listing appears on the Borrow marketplace.</li>
-                  <li>You can view, edit, or withdraw it anytime under My Lending.</li>
-                </>
-              )}
-            </ul>
-          </div>
-
-          <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
+          <div style={{ display: "flex", gap: 12, flexWrap: "wrap", marginTop: 24 }}>
             <button
               onClick={() => {
                 setSuccess(false);
@@ -159,12 +129,10 @@ export function SharePage() {
   return (
     <div style={{ maxWidth: 680, margin: "0 auto" }}>
       {/* Header */}
-      <div style={{ marginBottom: 24 }}>
-        <h1 style={{ fontSize: 28, fontWeight: 800, color: "var(--primary)", letterSpacing: "-0.02em" }}>
-          List an Item for Rent
-        </h1>
-        <p style={{ fontSize: 14, color: "var(--text-muted)", marginTop: 4 }}>
-          Share calculators, lab items, sports equipment, or books with students at SRMIST Tiruchirappalli.
+      <div style={{ marginBottom: 20 }}>
+        <h1 style={{ fontSize: 28, fontWeight: 800 }}>Share an item</h1>
+        <p style={{ fontSize: 13.5, color: "var(--text-muted)", marginTop: 2, fontWeight: 600 }}>
+          Goes live right away.
         </p>
       </div>
 
@@ -191,11 +159,8 @@ export function SharePage() {
 
         <form onSubmit={handleSubmit}>
           {/* Photo Upload Section */}
-          <div className="form-group" style={{ marginBottom: 24 }}>
-            <label style={{ fontSize: 14.5 }}>Item Photos (Optional in Beta Testing)</label>
-            <p style={{ fontSize: 12.5, color: "var(--text-muted)", marginBottom: 8 }}>
-              Upload up to 5 real photos from your device — or leave blank to use clean category artwork while testing.
-            </p>
+          <div className="form-group" style={{ marginBottom: 20 }}>
+            <label style={{ fontSize: 14 }}>Photos (optional)</label>
             <ImageUpload files={images} onChange={setImages} maxFiles={5} />
           </div>
 
@@ -324,17 +289,12 @@ export function SharePage() {
               <PlusCircle size={18} />
               <span>
                 {loading
-                  ? "Uploading & Publishing..."
+                  ? "Publishing..."
                   : autoApprove
-                  ? "Publish Listing Live"
-                  : "Submit Listing for Review"}
+                  ? "Publish now"
+                  : "Submit for review"}
               </span>
             </button>
-            <p style={{ textAlign: "center", fontSize: 12, color: "var(--text-muted)", marginTop: 10 }}>
-              {autoApprove
-                ? "Beta Testing Mode: Listings go live on the marketplace immediately."
-                : "Listing will be reviewed by a moderator before appearing in the public marketplace."}
-            </p>
           </div>
         </form>
       </div>

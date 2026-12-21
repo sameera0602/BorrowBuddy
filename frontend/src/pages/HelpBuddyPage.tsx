@@ -6,7 +6,6 @@ import {
   PlusCircle, 
   Calendar, 
   X, 
-  ShieldAlert,
   MessageCircle
 } from "lucide-react";
 
@@ -136,49 +135,23 @@ export function HelpBuddyPage() {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 24 }}>
       {/* Page Header */}
-      <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", flexWrap: "wrap", gap: 14 }}>
+      <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", flexWrap: "wrap", gap: 12 }}>
         <div>
-          <h1 style={{ fontSize: 28, fontWeight: 800, color: "var(--primary)", letterSpacing: "-0.02em" }}>
-            Help a Buddy — Academic Support
-          </h1>
-          <p style={{ fontSize: 14, color: "var(--text-muted)", marginTop: 4 }}>
-            Collaborate on document formatting, presentation polishing, proofreading, and peer tutoring.
+          <h1 style={{ fontSize: 28, fontWeight: 800 }}>Help board</h1>
+          <p style={{ fontSize: 13.5, color: "var(--text-muted)", marginTop: 2, fontWeight: 600 }}>
+            Formatting, slides &amp; study help.
           </p>
         </div>
 
-        <div style={{ display: "flex", gap: 10 }}>
-          <button
-            onClick={() => setCurrentTab("my-help")}
-            className="bb-btn-secondary"
-          >
-            My Help Requests
+        <div style={{ display: "flex", gap: 8 }}>
+          <button onClick={() => setCurrentTab("my-help")} className="bb-btn-secondary" style={{ padding: "9px 16px", fontSize: 13 }}>
+            My posts
           </button>
 
-          <button
-            onClick={() => setShowCreateModal(true)}
-            className="bb-btn-coral"
-          >
-            <PlusCircle size={17} />
-            <span>Post Help Request</span>
+          <button onClick={() => setShowCreateModal(true)} className="bb-btn-yellow" style={{ padding: "9px 16px", fontSize: 13 }}>
+            <PlusCircle size={16} />
+            <span>Post</span>
           </button>
-        </div>
-      </div>
-
-      {/* Academic Integrity & Admin Monitoring Campus Disclaimer */}
-      <div
-        style={{
-          background: "var(--primary-light)",
-          border: "1px solid rgba(19, 34, 56, 0.15)",
-          borderRadius: "var(--radius-lg)",
-          padding: "16px 20px",
-          display: "flex",
-          alignItems: "flex-start",
-          gap: 12
-        }}
-      >
-        <ShieldAlert size={20} color="var(--primary)" style={{ flexShrink: 0, marginTop: 2 }} />
-        <div style={{ fontSize: 13, color: "var(--text-main)", lineHeight: 1.5 }}>
-          <strong>Public Peer Support Board:</strong> Need notes, slide polish, formatting help, or a study buddy? Post your request publicly and interested peers can DM you privately to collaborate. <em>Academic integrity is strictly enforced — tutoring, formatting, and study support only.</em>
         </div>
       </div>
 

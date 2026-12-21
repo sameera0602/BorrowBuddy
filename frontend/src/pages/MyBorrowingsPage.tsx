@@ -97,11 +97,9 @@ export function MyBorrowingsPage() {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 24 }}>
       <div>
-        <h1 style={{ fontSize: 28, fontWeight: 800, color: "var(--primary)", letterSpacing: "-0.02em" }}>
-          My Borrowings
-        </h1>
-        <p style={{ fontSize: 14, color: "var(--text-muted)", marginTop: 4 }}>
-          Chat with owners to negotiate price and pickup spot. Both parties update handover and return in the app.
+        <h1 style={{ fontSize: 28, fontWeight: 800 }}>Borrowed</h1>
+        <p style={{ fontSize: 13.5, color: "var(--text-muted)", marginTop: 2, fontWeight: 600 }}>
+          Track pickup &amp; returns.
         </p>
       </div>
 

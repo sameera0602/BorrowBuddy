@@ -3,29 +3,26 @@ import { useAuth } from "../context/AuthContext";
 import { api, getAssetUrl } from "../services/api";
 import type { Listing, HelpRequest } from "../types";
 import { BookingModal } from "../components/BookingModal";
-import { 
-  Package, 
-  PlusCircle, 
-  HelpCircle, 
-  BookOpen, 
-  Cpu, 
-  FlaskConical, 
-  Calculator, 
-  Trophy, 
-  Shirt, 
-  PartyPopper, 
+import {
+  Package,
+  Plus,
+  HelpCircle,
+  MessageSquare,
+  BookOpen,
+  Cpu,
+  FlaskConical,
+  Calculator,
+  Trophy,
+  Shirt,
+  PartyPopper,
   Layers,
-  ArrowRight,
-  Sparkles,
   MapPin
 } from "lucide-react";
 
 export function HomePage() {
   const { user, setCurrentTab } = useAuth();
-  const [featuredListings, setFeaturedListings] = useState<Listing[]>([]);
-  const [totalListingsCount, setTotalListingsCount] = useState(0);
-  const [totalHelpCount, setTotalHelpCount] = useState(0);
-  const [recentHelp, setRecentHelp] = useState<HelpRequest[]>([]);
+  const [listings, setListings] = useState<Listing[]>([]);
+  const [helpRequests, setHelpRequests] = useState<HelpRequest[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedListing, setSelectedListing] = useState<Listing | null>(null);
 
@@ -40,14 +37,8 @@ export function HomePage() {
         api.getListings(),
         api.getHelpRequests()
       ]);
-      if (listingsRes.success) {
-        setTotalListingsCount(listingsRes.listings.length);
-        setFeaturedListings(listingsRes.listings.slice(0, 4));
-      }
-      if (helpRes.success) {
-        setTotalHelpCount(helpRes.requests.length);
-        setRecentHelp(helpRes.requests.slice(0, 3));
-      }
+      if (listingsRes.success) setListings(listingsRes.listings);
+      if (helpRes.success) setHelpRequests(helpRes.requests);
     } catch (err) {
       console.warn("Home data error:", err);
     } finally {
@@ -55,334 +46,402 @@ export function HomePage() {
     }
   }
 
+  const featuredListings = listings.slice(0, 4);
+  const recentHelp = helpRequests.slice(0, 3);
+  const firstName = (user?.fullName || "there").split(" ")[0];
+
+  // Dynamic category counts for the MyWallet-style bar chart!
+  const chartBars = [
+    {
+      label: "Tech",
+      count: listings.filter((l) => ["Electronics", "Calculators"].includes(l.category)).length,
+      color: "var(--accent-green)",
+      icon: Cpu
+    },
+    {
+      label: "Lab",
+      count: listings.filter((l) => l.category === "Lab Equipment").length,
+      color: "var(--accent-coral)",
+      icon: FlaskConical
+    },
+    {
+      label: "Notes",
+      count: listings.filter((l) => l.category === "Books and Notes").length,
+      color: "var(--primary)",
+      icon: BookOpen
+    },
+    {
+      label: "Help",
+      count: helpRequests.length,
+      color: "var(--accent-yellow)",
+      icon: HelpCircle
+    }
+  ];
+  const maxBar = Math.max(1, ...chartBars.map((b) => b.count));
+
   const categories = [
-    { name: "Books and Notes", icon: BookOpen, color: "#3B82F6", bg: "#EFF6FF" },
-    { name: "Electronics", icon: Cpu, color: "#8B5CF6", bg: "#F5F3FF" },
-    { name: "Lab Equipment", icon: FlaskConical, color: "#10B981", bg: "#ECFDF5" },
-    { name: "Calculators", icon: Calculator, color: "#F59E0B", bg: "#FFFBEB" },
-    { name: "Sports Equipment", icon: Trophy, color: "#EF4444", bg: "#FEF2F2" },
-    { name: "Clothing and Accessories", icon: Shirt, color: "#EC4899", bg: "#FDF2F8" },
-    { name: "Event Supplies", icon: PartyPopper, color: "#6366F1", bg: "#EEF2FF" },
-    { name: "Other", icon: Layers, color: "#64748B", bg: "#F8FAFC" }
+    { name: "Books and Notes", short: "Notes", icon: BookOpen, color: "#7B88D8" },
+    { name: "Electronics", short: "Tech", icon: Cpu, color: "#82B34B" },
+    { name: "Lab Equipment", short: "Lab", icon: FlaskConical, color: "#EA6F55" },
+    { name: "Calculators", short: "Calc", icon: Calculator, color: "#F6B83C" },
+    { name: "Sports Equipment", short: "Sports", icon: Trophy, color: "#EA6F55" },
+    { name: "Clothing and Accessories", short: "Wear", icon: Shirt, color: "#7B88D8" },
+    { name: "Event Supplies", short: "Events", icon: PartyPopper, color: "#F6B83C" },
+    { name: "Other", short: "More", icon: Layers, color: "#82B34B" }
+  ];
+
+  const quickActions = [
+    { label: "Borrow", icon: Package, tab: "borrow" as const },
+    { label: "Share", icon: Plus, tab: "share" as const },
+    { label: "Help", icon: HelpCircle, tab: "help" as const },
+    { label: "Chats", icon: MessageSquare, tab: "chats" as const }
   ];
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 32 }}>
-      {/* 1. Hero Banner */}
-      <section
-        style={{
-          background: "linear-gradient(135deg, #132238 0%, #1D3557 100%)",
-          borderRadius: "var(--radius-xl)",
-          padding: "36px 28px",
-          color: "#FFFFFF",
-          boxShadow: "var(--shadow-hover)",
-          position: "relative",
-          overflow: "hidden"
-        }}
-      >
-        <div style={{ maxWidth: 640, position: "relative", zIndex: 1 }}>
-          <div style={{ display: "inline-flex", alignItems: "center", gap: 6, background: "rgba(255,255,255,0.12)", padding: "4px 12px", borderRadius: 999, fontSize: 12, fontWeight: 700, marginBottom: 16 }}>
-            <Sparkles size={14} color="var(--accent-yellow)" />
-            <span>Welcome back, {user?.fullName || "Student"}!</span>
+    <div style={{ display: "flex", flexDirection: "column", gap: 26 }}>
+      <style>{`
+        .home-top-grid {
+          display: grid;
+          grid-template-columns: 1fr;
+          gap: 18px;
+        }
+        @media (min-width: 860px) {
+          .home-top-grid {
+            grid-template-columns: 1.25fr 0.75fr;
+            gap: 20px;
+          }
+        }
+      `}</style>
+
+      {/* 1. HERO + SNAPSHOT BAR CHART (MyWallet center + right cards!) */}
+      <section className="home-top-grid">
+        {/* Periwinkle Blue Hero Card */}
+        <div
+          style={{
+            background: "var(--primary)",
+            border: "2.5px solid #141414",
+            borderRadius: "28px",
+            boxShadow: "5px 5px 0 #141414",
+            padding: "28px 26px",
+            color: "#FFFFFF",
+            display: "flex",
+            flexDirection: "column",
+            justifyContent: "space-between",
+            gap: 24,
+            position: "relative",
+            overflow: "hidden"
+          }}
+        >
+          {/* Decorative shapes */}
+          <div
+            style={{
+              position: "absolute",
+              right: -24,
+              top: -24,
+              width: 110,
+              height: 110,
+              borderRadius: "50%",
+              background: "var(--accent-yellow)",
+              border: "2.5px solid #141414",
+              opacity: 0.9
+            }}
+          />
+          <div
+            style={{
+              position: "absolute",
+              right: 70,
+              top: 18,
+              width: 18,
+              height: 18,
+              borderRadius: "50%",
+              background: "var(--accent-coral)",
+              border: "2px solid #141414"
+            }}
+          />
+
+          <div style={{ position: "relative", zIndex: 1 }}>
+            <span
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 6,
+                background: "#FFFFFF",
+                color: "#141414",
+                border: "2px solid #141414",
+                borderRadius: 999,
+                padding: "4px 12px",
+                fontSize: 11,
+                fontWeight: 800,
+                boxShadow: "2px 2px 0 #141414"
+              }}
+            >
+              Hey, {firstName} 👋
+            </span>
+
+            <h1
+              style={{
+                fontSize: "clamp(28px, 4vw, 40px)",
+                fontWeight: 800,
+                color: "#FFFFFF",
+                lineHeight: 1.08,
+                marginTop: 16,
+                letterSpacing: "-0.03em",
+                maxWidth: 420
+              }}
+            >
+              Borrow smart.<br />Share on campus.
+            </h1>
           </div>
 
-          <h1 style={{ fontSize: "clamp(26px, 4vw, 36px)", fontWeight: 800, lineHeight: 1.2, letterSpacing: "-0.02em" }}>
-            Borrow smart. Share more on campus.
-          </h1>
-
-          <p style={{ fontSize: 15, color: "#CBD5E1", marginTop: 12, lineHeight: 1.6 }}>
-            Rent calculators, lab coats, IoT kits, notes, and sports gear from peers on campus — with private chat negotiation, dual-confirmation handover, and peer academic support.
-          </p>
-
-          <div style={{ display: "flex", flexWrap: "wrap", gap: 12, marginTop: 24 }}>
-            <button
-              onClick={() => setCurrentTab("borrow")}
-              className="bb-btn-coral"
-              style={{ padding: "12px 22px" }}
-            >
-              <Package size={18} />
-              <span>Browse Items to Borrow</span>
-            </button>
-
-            <button
-              onClick={() => setCurrentTab("share")}
-              className="bb-btn-yellow"
-              style={{ padding: "12px 22px" }}
-            >
-              <PlusCircle size={18} />
-              <span>List an Item (Instant Publish)</span>
-            </button>
-          </div>
-
-          {/* Live Platform Stats */}
+          {/* 4 Signature Yellow Circular Action Buttons */}
           <div
             style={{
               display: "flex",
+              alignItems: "center",
+              gap: 16,
               flexWrap: "wrap",
-              gap: 20,
-              marginTop: 26,
-              paddingTop: 18,
-              borderTop: "1px solid rgba(255,255,255,0.12)"
+              position: "relative",
+              zIndex: 1
             }}
           >
-            <div>
-              <div style={{ fontSize: 20, fontWeight: 800, color: "#A7F3D0" }}>{totalListingsCount}</div>
-              <div style={{ fontSize: 11.5, color: "#94A3B8" }}>Live Listings</div>
-            </div>
-            <div>
-              <div style={{ fontSize: 20, fontWeight: 800, color: "#FCD34D" }}>{totalHelpCount}</div>
-              <div style={{ fontSize: 11.5, color: "#94A3B8" }}>Open Help Posts</div>
-            </div>
-            <div>
-              <div style={{ fontSize: 20, fontWeight: 800, color: "#C4B5FD" }}>8</div>
-              <div style={{ fontSize: 11.5, color: "#94A3B8" }}>Categories</div>
-            </div>
-            <div>
-              <div style={{ fontSize: 20, fontWeight: 800, color: "#FFFFFF" }}>PWA</div>
-              <div style={{ fontSize: 11.5, color: "#94A3B8" }}>Installable App</div>
-            </div>
+            {quickActions.map((a) => {
+              const Icon = a.icon;
+              return (
+                <button
+                  key={a.tab}
+                  onClick={() => setCurrentTab(a.tab)}
+                  style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 6 }}
+                >
+                  <div className="bb-circle-btn">
+                    <Icon size={23} strokeWidth={2.4} />
+                  </div>
+                  <span style={{ fontSize: 12, fontWeight: 800, color: "#FFFFFF" }}>{a.label}</span>
+                </button>
+              );
+            })}
           </div>
         </div>
 
-        {/* Decorative elements */}
+        {/* Right: Campus Snapshot Vertical Bar Chart Card */}
         <div
+          className="bb-card-flat"
           style={{
-            position: "absolute",
-            right: -20,
-            bottom: -30,
-            width: 220,
-            height: 220,
-            borderRadius: "50%",
-            background: "radial-gradient(circle, rgba(245, 158, 11, 0.15) 0%, transparent 70%)",
-            pointerEvents: "none"
+            padding: "22px",
+            display: "flex",
+            flexDirection: "column",
+            justifyContent: "space-between",
+            gap: 14
           }}
-        />
+        >
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+            <h3 style={{ fontSize: 17, fontWeight: 800 }}>Campus Live</h3>
+            <span
+              style={{
+                fontSize: 11,
+                fontWeight: 800,
+                background: "var(--accent-green-light)",
+                border: "1.5px solid #141414",
+                borderRadius: 999,
+                padding: "3px 10px"
+              }}
+            >
+              {listings.length} items
+            </span>
+          </div>
+
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(4, 1fr)",
+              gap: 10,
+              alignItems: "end",
+              height: 146,
+              paddingTop: 10
+            }}
+          >
+            {chartBars.map((bar) => {
+              const Icon = bar.icon;
+              const pct = Math.max(26, Math.round((bar.count / maxBar) * 100));
+              return (
+                <div
+                  key={bar.label}
+                  style={{
+                    display: "flex",
+                    flexDirection: "column",
+                    alignItems: "center",
+                    justifyContent: "flex-end",
+                    height: "100%",
+                    gap: 6
+                  }}
+                >
+                  <Icon size={16} strokeWidth={2.3} color="#141414" />
+                  <div
+                    style={{
+                      width: "100%",
+                      height: `${pct}%`,
+                      minHeight: 36,
+                      background: bar.color,
+                      border: "2px solid #141414",
+                      borderRadius: "12px 12px 8px 8px",
+                      display: "flex",
+                      alignItems: "flex-end",
+                      justifyContent: "center",
+                      paddingBottom: 6,
+                      color: bar.color === "var(--accent-yellow)" ? "#141414" : "#FFFFFF",
+                      fontSize: 14,
+                      fontWeight: 800,
+                      fontFamily: "var(--font-display)"
+                    }}
+                  >
+                    {bar.count}
+                  </div>
+                  <span style={{ fontSize: 11, fontWeight: 700, color: "#141414" }}>{bar.label}</span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
       </section>
 
-      {/* 2. Quick Action Shortcut Cards */}
-      <section style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: 16 }}>
-        <div
-          className="bb-card"
-          style={{ padding: "24px 20px", display: "flex", flexDirection: "column", justifyContent: "space-between", cursor: "pointer" }}
-          onClick={() => setCurrentTab("borrow")}
-        >
-          <div>
-            <div style={{ width: 44, height: 44, borderRadius: "var(--radius-md)", background: "var(--primary-light)", color: "var(--primary)", display: "flex", alignItems: "center", justifyContent: "center", marginBottom: 14 }}>
-              <Package size={22} />
-            </div>
-            <h3 style={{ fontSize: 18, fontWeight: 700, color: "var(--primary)" }}>Borrow Something</h3>
-            <p style={{ fontSize: 13.5, color: "var(--text-muted)", marginTop: 6, lineHeight: 1.5 }}>
-              Find lab equipment, calculators, textbooks, and gear available right now on campus.
-            </p>
-          </div>
-          <div style={{ display: "flex", alignItems: "center", gap: 6, color: "var(--primary)", fontWeight: 700, fontSize: 13, marginTop: 18 }}>
-            <span>Explore Marketplace</span>
-            <ArrowRight size={16} />
-          </div>
-        </div>
-
-        <div
-          className="bb-card"
-          style={{ padding: "24px 20px", display: "flex", flexDirection: "column", justifyContent: "space-between", cursor: "pointer" }}
-          onClick={() => setCurrentTab("share")}
-        >
-          <div>
-            <div style={{ width: 44, height: 44, borderRadius: "var(--radius-md)", background: "var(--accent-coral-light)", color: "var(--accent-coral)", display: "flex", alignItems: "center", justifyContent: "center", marginBottom: 14 }}>
-              <PlusCircle size={22} />
-            </div>
-            <h3 style={{ fontSize: 18, fontWeight: 700, color: "var(--primary)" }}>Share Your Items</h3>
-            <p style={{ fontSize: 13.5, color: "var(--text-muted)", marginTop: 6, lineHeight: 1.5 }}>
-              Turn unused equipment into pocket money. List your items safely for college mates.
-            </p>
-          </div>
-          <div style={{ display: "flex", alignItems: "center", gap: 6, color: "var(--accent-coral)", fontWeight: 700, fontSize: 13, marginTop: 18 }}>
-            <span>Create a Listing</span>
-            <ArrowRight size={16} />
-          </div>
-        </div>
-
-        <div
-          className="bb-card"
-          style={{ padding: "24px 20px", display: "flex", flexDirection: "column", justifyContent: "space-between", cursor: "pointer" }}
-          onClick={() => setCurrentTab("help")}
-        >
-          <div>
-            <div style={{ width: 44, height: 44, borderRadius: "var(--radius-md)", background: "var(--accent-yellow-light)", color: "var(--accent-yellow-text)", display: "flex", alignItems: "center", justifyContent: "center", marginBottom: 14 }}>
-              <HelpCircle size={22} />
-            </div>
-            <h3 style={{ fontSize: 18, fontWeight: 700, color: "var(--primary)" }}>Help a Buddy</h3>
-            <p style={{ fontSize: 13.5, color: "var(--text-muted)", marginTop: 6, lineHeight: 1.5 }}>
-              Need formatting help, slides polishing, or a study partner? Request or offer academic support.
-            </p>
-          </div>
-          <div style={{ display: "flex", alignItems: "center", gap: 6, color: "var(--accent-yellow-text)", fontWeight: 700, fontSize: 13, marginTop: 18 }}>
-            <span>Academic Support</span>
-            <ArrowRight size={16} />
-          </div>
-        </div>
-      </section>
-
-      {/* 3. Browse by Campus Categories */}
+      {/* 2. CATEGORIES STRIP */}
       <section>
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 16 }}>
-          <h2 style={{ fontSize: 20, fontWeight: 800, color: "var(--primary)" }}>Browse by Category</h2>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 12 }}>
+          <h2 style={{ fontSize: 19, fontWeight: 800 }}>Categories</h2>
           <button
             onClick={() => setCurrentTab("borrow")}
-            style={{ fontSize: 13.5, fontWeight: 600, color: "var(--accent-coral)" }}
+            style={{ fontSize: 13, fontWeight: 800, textDecoration: "underline" }}
           >
-            View All
+            See all
           </button>
         </div>
 
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(130px, 1fr))", gap: 12 }}>
-          {categories.map((cat, idx) => {
+        <div
+          className="hide-scrollbar"
+          style={{ display: "flex", gap: 10, overflowX: "auto", paddingBottom: 4 }}
+        >
+          {categories.map((cat) => {
             const Icon = cat.icon;
             return (
-              <div
-                key={idx}
-                className="bb-card"
+              <button
+                key={cat.name}
                 onClick={() => setCurrentTab("borrow")}
                 style={{
-                  padding: "16px 12px",
-                  textAlign: "center",
-                  display: "flex",
-                  flexDirection: "column",
+                  display: "inline-flex",
                   alignItems: "center",
-                  justifyContent: "center",
-                  gap: 10,
-                  cursor: "pointer"
+                  gap: 8,
+                  padding: "8px 14px 8px 8px",
+                  borderRadius: 999,
+                  background: "#FFFFFF",
+                  border: "2px solid #141414",
+                  boxShadow: "2px 2px 0 #141414",
+                  fontWeight: 700,
+                  fontSize: 13,
+                  whiteSpace: "nowrap",
+                  flexShrink: 0
                 }}
               >
-                <div
+                <span
                   style={{
-                    width: 44,
-                    height: 44,
+                    width: 28,
+                    height: 28,
                     borderRadius: "50%",
-                    background: cat.bg,
-                    color: cat.color,
-                    display: "flex",
+                    background: cat.color,
+                    border: "1.5px solid #141414",
+                    color: "#FFFFFF",
+                    display: "inline-flex",
                     alignItems: "center",
                     justifyContent: "center"
                   }}
                 >
-                  <Icon size={22} />
-                </div>
-                <span style={{ fontSize: 12.5, fontWeight: 700, color: "var(--text-main)", lineHeight: 1.3 }}>
-                  {cat.name}
+                  <Icon size={15} strokeWidth={2.4} />
                 </span>
-              </div>
+                <span>{cat.short}</span>
+              </button>
             );
           })}
         </div>
       </section>
 
-      {/* 4. Featured Listings */}
+      {/* 3. AVAILABLE ITEMS */}
       <section>
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 16 }}>
-          <div>
-            <h2 style={{ fontSize: 20, fontWeight: 800, color: "var(--primary)" }}>Available on Campus</h2>
-            <p style={{ fontSize: 13, color: "var(--text-muted)", marginTop: 2 }}>Approved listings from SRM students</p>
-          </div>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 14 }}>
+          <h2 style={{ fontSize: 19, fontWeight: 800 }}>Available now</h2>
           <button
             onClick={() => setCurrentTab("borrow")}
-            style={{ fontSize: 13.5, fontWeight: 600, color: "var(--primary)" }}
+            style={{ fontSize: 13, fontWeight: 800, textDecoration: "underline" }}
           >
-            See All Items →
+            View all
           </button>
         </div>
 
         {loading ? (
-          <div style={{ padding: "36px 0", textAlign: "center", color: "var(--text-muted)" }}>
-            Loading campus listings...
+          <div style={{ padding: "32px 0", textAlign: "center", fontWeight: 700, color: "var(--text-muted)" }}>
+            Loading items...
           </div>
         ) : featuredListings.length === 0 ? (
-          <div
-            className="bb-card"
-            style={{
-              padding: "40px 24px",
-              textAlign: "center",
-              display: "flex",
-              flexDirection: "column",
-              alignItems: "center",
-              gap: 12
-            }}
-          >
-            <div style={{ width: 52, height: 52, borderRadius: "50%", background: "var(--bg-canvas)", display: "flex", alignItems: "center", justifyContent: "center", color: "var(--text-muted)" }}>
-              <Package size={26} />
-            </div>
-            <h3 style={{ fontSize: 17, fontWeight: 700, color: "var(--primary)" }}>No approved listings yet</h3>
-            <p style={{ fontSize: 13.5, color: "var(--text-muted)", maxWidth: 420 }}>
-              Be the first student to list a calculator, lab equipment, or textbook for your peers!
-            </p>
-            <button onClick={() => setCurrentTab("share")} className="bb-btn-coral" style={{ marginTop: 8 }}>
-              List Your Item
+          <div className="bb-card-flat" style={{ padding: "36px 20px", textAlign: "center" }}>
+            <h3 style={{ fontSize: 18 }}>Nothing listed yet</h3>
+            <button onClick={() => setCurrentTab("share")} className="bb-btn-yellow" style={{ marginTop: 12 }}>
+              List first item
             </button>
           </div>
         ) : (
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))", gap: 16 }}>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(250px, 1fr))", gap: 16 }}>
             {featuredListings.map((item) => (
-              <div
-                key={item.id}
-                className="bb-card"
-                style={{ display: "flex", flexDirection: "column", overflow: "hidden" }}
-              >
-                {/* Photo preview */}
-                <div style={{ position: "relative", width: "100%", height: 170, background: "var(--bg-surface-soft)" }}>
-                  {item.primary_image ? (
-                    <img
-                      src={getAssetUrl(item.primary_image)}
-                      alt={item.title}
-                      onError={(e) => {
-                        (e.currentTarget as HTMLImageElement).src = "/demo-items/books-notes.svg";
-                      }}
-                      style={{ width: "100%", height: "100%", objectFit: "cover" }}
-                    />
-                  ) : (
-                    <div style={{ width: "100%", height: "100%", display: "flex", alignItems: "center", justifyContent: "center", color: "var(--text-subtle)" }}>
-                      <Package size={40} />
-                    </div>
-                  )}
+              <div key={item.id} className="bb-card" style={{ display: "flex", flexDirection: "column" }}>
+                <div
+                  style={{
+                    position: "relative",
+                    width: "100%",
+                    height: 164,
+                    borderBottom: "2px solid #141414",
+                    background: "var(--bg-surface-soft)"
+                  }}
+                >
+                  <img
+                    src={getAssetUrl(item.primary_image)}
+                    alt={item.title}
+                    onError={(e) => {
+                      (e.currentTarget as HTMLImageElement).src = "/demo-items/books-notes.svg";
+                    }}
+                    style={{ width: "100%", height: "100%", objectFit: "cover" }}
+                  />
                   <span
                     style={{
                       position: "absolute",
                       top: 10,
                       left: 10,
-                      background: "rgba(19, 34, 56, 0.85)",
-                      color: "#fff",
-                      fontSize: 11,
-                      fontWeight: 700,
-                      padding: "3px 8px",
-                      borderRadius: 6
+                      background: "#FFFFFF",
+                      color: "#141414",
+                      border: "1.5px solid #141414",
+                      fontSize: 10.5,
+                      fontWeight: 800,
+                      padding: "3px 9px",
+                      borderRadius: 999
                     }}
                   >
                     {item.category}
                   </span>
                 </div>
 
-                {/* Content */}
-                <div style={{ padding: "16px", display: "flex", flexDirection: "column", flex: 1, justifyContent: "space-between" }}>
+                <div style={{ padding: "14px 16px", display: "flex", flexDirection: "column", flex: 1, justifyContent: "space-between", gap: 12 }}>
                   <div>
-                    <h4 style={{ fontSize: 16, fontWeight: 700, color: "var(--primary)", marginBottom: 4 }}>
-                      {item.title}
-                    </h4>
-                    <p style={{ fontSize: 13, color: "var(--text-muted)", display: "flex", alignItems: "center", gap: 4, marginBottom: 12 }}>
-                      <MapPin size={13} />
+                    <h4 style={{ fontSize: 15.5, fontWeight: 800, lineHeight: 1.25 }}>{item.title}</h4>
+                    <p style={{ fontSize: 12, color: "var(--text-muted)", display: "flex", alignItems: "center", gap: 4, marginTop: 5, fontWeight: 600 }}>
+                      <MapPin size={12} />
                       <span>{item.pickup_location}</span>
                     </p>
                   </div>
 
-                  <div style={{ borderTop: "1px solid var(--border-color)", paddingTop: 12, display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-                    <div>
-                      <span style={{ fontSize: 11, color: "var(--text-muted)", display: "block" }}>Rental Rate</span>
-                      <span style={{ fontSize: 16, fontWeight: 800, color: "var(--primary)" }}>
-                        ₹{item.rental_price_per_day} <span style={{ fontSize: 11, fontWeight: 500 }}>/day</span>
-                      </span>
-                    </div>
-
+                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+                    <span style={{ fontSize: 17, fontWeight: 800, fontFamily: "var(--font-display)" }}>
+                      ₹{item.rental_price_per_day}
+                      <span style={{ fontSize: 11.5, fontWeight: 600, color: "var(--text-muted)" }}>/day</span>
+                    </span>
                     <button
                       onClick={() => setSelectedListing(item)}
                       className="bb-btn-coral"
-                      style={{ padding: "8px 14px", fontSize: 13 }}
+                      style={{ padding: "7px 14px", fontSize: 12.5 }}
                     >
                       Borrow
                     </button>
@@ -394,102 +453,93 @@ export function HomePage() {
         )}
       </section>
 
-      {/* 5. Recent Help Requests */}
+      {/* 4. HELP BOARD (compact list like MyWallet transactions!) */}
       <section>
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 16 }}>
-          <div>
-            <h2 style={{ fontSize: 20, fontWeight: 800, color: "var(--primary)" }}>Academic Peer Requests</h2>
-            <p style={{ fontSize: 13, color: "var(--text-muted)", marginTop: 2 }}>Legitimate tutoring, report formatting & study assistance</p>
-          </div>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 12 }}>
+          <h2 style={{ fontSize: 19, fontWeight: 800 }}>Help board</h2>
           <button
             onClick={() => setCurrentTab("help")}
-            style={{ fontSize: 13.5, fontWeight: 600, color: "var(--primary)" }}
+            style={{ fontSize: 13, fontWeight: 800, textDecoration: "underline" }}
           >
-            All Help Requests →
+            All requests
           </button>
         </div>
 
         {recentHelp.length === 0 ? (
-          <div className="bb-card" style={{ padding: "24px", textAlign: "center", color: "var(--text-muted)", fontSize: 13.5 }}>
-            No open help requests right now. Got an academic assignment or formatting challenge? Post a request!
+          <div className="bb-card-flat" style={{ padding: "20px", textAlign: "center", fontWeight: 600, color: "var(--text-muted)" }}>
+            No open requests right now.
           </div>
         ) : (
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))", gap: 14 }}>
-            {recentHelp.map((req) => (
-              <div key={req.id} className="bb-card" style={{ padding: "18px 20px" }}>
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 8 }}>
-                  <span className="bb-badge bb-badge-open">{req.category}</span>
-                  {req.budget && Number(req.budget) > 0 && (
-                    <span style={{ fontSize: 14, fontWeight: 800, color: "var(--accent-coral)" }}>
-                      Budget: ₹{req.budget}
-                    </span>
-                  )}
-                </div>
-
-                <h4 style={{ fontSize: 16, fontWeight: 700, color: "var(--primary)", marginBottom: 6 }}>
-                  {req.title}
-                </h4>
-
-                <p style={{ fontSize: 13, color: "var(--text-muted)", lineHeight: 1.5, marginBottom: 14, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}>
-                  {req.description}
-                </p>
-
-                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", borderTop: "1px solid var(--border-color)", paddingTop: 10, fontSize: 12.5, color: "var(--text-muted)" }}>
-                  <span>By {req.requester_name}</span>
-                  <button
-                    onClick={() => setCurrentTab("help")}
-                    style={{ fontWeight: 700, color: "var(--primary)" }}
+          <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+            {recentHelp.map((req, idx) => {
+              const dotColors = ["var(--accent-yellow)", "var(--accent-green)", "var(--accent-coral)"];
+              return (
+                <button
+                  key={req.id}
+                  onClick={() => setCurrentTab("help")}
+                  className="bb-card"
+                  style={{
+                    padding: "14px 16px",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    gap: 12,
+                    textAlign: "left",
+                    width: "100%"
+                  }}
+                >
+                  <div style={{ display: "flex", alignItems: "center", gap: 12, minWidth: 0 }}>
+                    <div
+                      style={{
+                        width: 40,
+                        height: 40,
+                        borderRadius: "50%",
+                        background: dotColors[idx % dotColors.length],
+                        border: "2px solid #141414",
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        flexShrink: 0
+                      }}
+                    >
+                      <HelpCircle size={18} strokeWidth={2.4} color="#141414" />
+                    </div>
+                    <div style={{ minWidth: 0 }}>
+                      <div
+                        style={{
+                          fontSize: 14.5,
+                          fontWeight: 800,
+                          color: "#141414",
+                          whiteSpace: "nowrap",
+                          overflow: "hidden",
+                          textOverflow: "ellipsis"
+                        }}
+                      >
+                        {req.title}
+                      </div>
+                      <div style={{ fontSize: 12, color: "var(--text-muted)", fontWeight: 600 }}>
+                        {req.category} • {req.requester_name}
+                      </div>
+                    </div>
+                  </div>
+                  <span
+                    style={{
+                      fontSize: 13.5,
+                      fontWeight: 800,
+                      fontFamily: "var(--font-display)",
+                      whiteSpace: "nowrap",
+                      flexShrink: 0
+                    }}
                   >
-                    View & Offer Help →
-                  </button>
-                </div>
-              </div>
-            ))}
+                    {req.budget && Number(req.budget) > 0 ? `₹${req.budget}` : "Free"}
+                  </span>
+                </button>
+              );
+            })}
           </div>
         )}
       </section>
 
-      {/* 6. Beta Evaluation / Engineering Note */}
-      <section
-        style={{
-          background: "rgba(255,255,255,0.75)",
-          border: "1px dashed rgba(109, 74, 255, 0.3)",
-          borderRadius: "var(--radius-xl)",
-          padding: "20px 24px",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "space-between",
-          flexWrap: "wrap",
-          gap: 14
-        }}
-      >
-        <div style={{ maxWidth: 680 }}>
-          <div style={{ fontSize: 12, fontWeight: 800, color: "var(--primary)", letterSpacing: "0.05em", marginBottom: 4 }}>
-            BETA TESTING PHASE • FULL-STACK ARCHITECTURE SHOWCASE
-          </div>
-          <p style={{ fontSize: 13, color: "var(--text-muted)", lineHeight: 1.55 }}>
-            Built with React 19, TypeScript, Express 5, MySQL transactions, JWT + bcrypt auth, multer uploads, and Workbox PWA caching. In testing mode, open email login and instant listing publish are enabled so reviewers can test every end-to-end flow right away.
-          </p>
-        </div>
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-          <button
-            onClick={() => setCurrentTab("chats")}
-            className="bb-btn-secondary"
-            style={{ padding: "8px 14px", fontSize: 12.5 }}
-          >
-            Try Live Chat
-          </button>
-          <button
-            onClick={() => setCurrentTab("borrowings")}
-            className="bb-btn-primary"
-            style={{ padding: "8px 14px", fontSize: 12.5 }}
-          >
-            View Handover Flow
-          </button>
-        </div>
-      </section>
-
-      {/* Booking Modal */}
       {selectedListing && (
         <BookingModal
           listing={selectedListing}

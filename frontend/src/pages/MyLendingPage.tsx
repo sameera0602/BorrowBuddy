@@ -137,11 +137,9 @@ export function MyLendingPage() {
       {/* Page Header */}
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 12 }}>
         <div>
-          <h1 style={{ fontSize: 28, fontWeight: 800, color: "var(--primary)", letterSpacing: "-0.02em" }}>
-            My Lending
-          </h1>
-          <p style={{ fontSize: 14, color: "var(--text-muted)", marginTop: 4 }}>
-            Chat personally with borrowers to negotiate, approve requests, and mutually confirm handover & returns.
+          <h1 style={{ fontSize: 28, fontWeight: 800 }}>Lending</h1>
+          <p style={{ fontSize: 13.5, color: "var(--text-muted)", marginTop: 2, fontWeight: 600 }}>
+            Requests &amp; your listings.
           </p>
         </div>
 
