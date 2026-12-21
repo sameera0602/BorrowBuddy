@@ -43,17 +43,21 @@ const TABLE_STATEMENTS = [
 
 async function ensureDatabaseExists() {
   if (process.env.DATABASE_URL) return;
-  const dbName = process.env.DB_NAME || "borrowbuddy";
-  const isRemote = process.env.DB_HOST && process.env.DB_HOST !== "localhost" && process.env.DB_HOST !== "127.0.0.1";
+  const dbName = (process.env.DB_NAME || "borrowbuddy").trim();
+  const host = (process.env.DB_HOST || "localhost").trim();
+  const port = Number((process.env.DB_PORT || "3306").trim()) || 3306;
+  const user = (process.env.DB_USER || "root").trim();
+  const password = process.env.DB_PASSWORD !== undefined ? process.env.DB_PASSWORD.trim() : undefined;
+  const isRemote = host !== "localhost" && host !== "127.0.0.1";
 
   let adminConn;
   try {
     adminConn = await mysql.createConnection({
-      host: process.env.DB_HOST || "localhost",
-      port: Number(process.env.DB_PORT) || 3306,
-      user: process.env.DB_USER || "root",
-      password: process.env.DB_PASSWORD,
-      ...(process.env.DB_SSL === "true" || isRemote ? { ssl: { rejectUnauthorized: false } } : {})
+      host,
+      port,
+      user,
+      password,
+      ...(process.env.DB_SSL === "true" || isRemote ? { ssl: { minVersion: "TLSv1.2", rejectUnauthorized: false } } : {})
     });
     await adminConn.query(`CREATE DATABASE IF NOT EXISTS \`${dbName}\``);
   } catch (err) {

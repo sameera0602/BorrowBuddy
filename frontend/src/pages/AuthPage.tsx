@@ -265,7 +265,7 @@ export function AuthPage() {
         display: "flex",
         alignItems: "center",
         justifyContent: "center",
-        padding: "28px 16px",
+        padding: "18px 16px",
         background: "transparent"
       }}
     >
@@ -275,13 +275,13 @@ export function AuthPage() {
           max-width: 1080px;
           display: grid;
           grid-template-columns: 1fr;
-          gap: 28px;
+          gap: 24px;
           align-items: center;
         }
         @media (min-width: 900px) {
           .auth-shell {
-            grid-template-columns: 1.12fr 0.88fr;
-            gap: 44px;
+            grid-template-columns: 1.14fr 0.86fr;
+            gap: 38px;
           }
         }
         .auth-hero {
@@ -291,7 +291,7 @@ export function AuthPage() {
           .auth-hero {
             display: flex;
             flex-direction: column;
-            gap: 24px;
+            gap: 18px;
           }
         }
       `}</style>
@@ -415,9 +415,9 @@ export function AuthPage() {
           className="bb-card"
           style={{
             width: "100%",
-            maxWidth: 460,
+            maxWidth: 450,
             margin: "0 auto",
-            padding: "32px 26px",
+            padding: "24px 24px",
             position: "relative"
           }}
         >

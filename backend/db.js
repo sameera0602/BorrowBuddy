@@ -7,25 +7,30 @@ let poolConfig;
 
 if (process.env.DATABASE_URL) {
   poolConfig = {
-    uri: process.env.DATABASE_URL,
+    uri: process.env.DATABASE_URL.trim(),
     waitForConnections: true,
     connectionLimit: 10,
     queueLimit: 0,
-    ssl: process.env.DB_SSL === "false" ? undefined : { rejectUnauthorized: false }
+    ssl: process.env.DB_SSL === "false" ? undefined : { minVersion: "TLSv1.2", rejectUnauthorized: false }
   };
 } else {
-  const isRemote = process.env.DB_HOST && process.env.DB_HOST !== "localhost" && process.env.DB_HOST !== "127.0.0.1";
+  const host = (process.env.DB_HOST || "localhost").trim();
+  const port = Number((process.env.DB_PORT || "3306").trim()) || 3306;
+  const user = (process.env.DB_USER || "root").trim();
+  const password = process.env.DB_PASSWORD !== undefined ? process.env.DB_PASSWORD.trim() : undefined;
+  const database = (process.env.DB_NAME || "borrowbuddy").trim();
+  const isRemote = host !== "localhost" && host !== "127.0.0.1";
   poolConfig = {
-    host: process.env.DB_HOST || "localhost",
-    port: Number(process.env.DB_PORT) || 3306,
-    user: process.env.DB_USER || "root",
-    password: process.env.DB_PASSWORD,
-    database: process.env.DB_NAME || "borrowbuddy",
+    host,
+    port,
+    user,
+    password,
+    database,
     waitForConnections: true,
     connectionLimit: 10,
     queueLimit: 0,
     ...(process.env.DB_SSL === "true" || isRemote
-      ? { ssl: { rejectUnauthorized: false } }
+      ? { ssl: { minVersion: "TLSv1.2", rejectUnauthorized: false } }
       : {})
   };
 }

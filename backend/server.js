@@ -51,13 +51,22 @@ app.use("/api/profile", profileRoutes);
 app.use("/api/reports", reportsRoutes);
 
 const config = require("./config");
+const db = require("./db");
 
 // Base & Health check
-app.get("/api/health", function (req, res) {
+app.get("/api/health", async function (req, res) {
+  let dbStatus = { ok: false };
+  try {
+    await db.query("SELECT 1");
+    dbStatus = { ok: true };
+  } catch (err) {
+    dbStatus = { ok: false, code: err.code || "DB_ERROR" };
+  }
   res.json({
     success: true,
     message: "BorrowBuddy server is working!",
     stage: config.appStage,
+    db: dbStatus,
     features: {
       allowPublicEmails: config.allowPublicEmails,
       autoApproveListings: config.autoApproveListings,
