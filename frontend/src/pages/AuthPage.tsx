@@ -276,7 +276,7 @@ export function AuthPage() {
 
           {/* Hand-drawn Playful Hands Passing Item Card SVG */}
           <div style={{ margin: "12px auto", width: "100%", maxWidth: 340 }}>
-            <svg viewBox="0 0 360 220" width="100%" height="auto" aria-hidden="true">
+            <svg viewBox="0 0 360 220" style={{ width: "100%", height: "auto", display: "block" }} aria-hidden="true">
               {/* Sparkles */}
               <path d="M58 28 L61 40 L73 43 L61 46 L58 58 L55 46 L43 43 L55 40 Z" fill="none" stroke="#141414" strokeWidth="2.5" strokeLinejoin="round"/>
               <path d="M298 20 L300 29 L309 31 L300 33 L298 42 L296 33 L287 31 L296 29 Z" fill="#FFFFFF" stroke="#141414" strokeWidth="2" strokeLinejoin="round"/>
