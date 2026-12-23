@@ -20,6 +20,8 @@ const config = {
   autoApproveListings: parseBool(process.env.AUTO_APPROVE_LISTINGS, true),
   // DEMO_MODE: enables 1-click Demo Reviewer login without OTP verification
   demoMode: parseBool(process.env.DEMO_MODE, true),
+  // REQUIRE_EMAIL_OTP: set true once EMAIL_WEBHOOK_URL (or Brevo/SMTP) is configured on Render
+  requireEmailOtp: parseBool(process.env.REQUIRE_EMAIL_OTP, false),
   appStage: process.env.APP_STAGE || "beta",
   demoUserEmail: "demo.reviewer@gmail.com",
   demoUserName: "Alex (Demo Reviewer)"

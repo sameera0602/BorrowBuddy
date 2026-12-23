@@ -32,6 +32,7 @@ const DEFAULT_CONFIG: AppConfig = {
   allowPublicEmails: true,
   autoApproveListings: true,
   demoMode: true,
+  requireEmailOtp: false,
   appStage: "beta",
   collegeDomain: "srmist.edu.in"
 };

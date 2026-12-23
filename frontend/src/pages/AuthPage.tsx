@@ -43,6 +43,7 @@ export function AuthPage() {
   const [demoLoading, setDemoLoading] = useState(false);
 
   const allowPublic = appConfig.allowPublicEmails;
+  const requireOtp = Boolean(appConfig.requireEmailOtp);
 
   useEffect(() => {
     if (resendCooldown <= 0) return;
@@ -119,7 +120,7 @@ export function AuthPage() {
     }
   }
 
-  // 2. NEW USER: Enter Name -> ALWAYS Send Real Email OTP
+  // 2. NEW USER: Signup (OTP when REQUIRE_EMAIL_OTP=true, direct email+password otherwise)
   async function handleSignupSubmit(e: React.FormEvent) {
     e.preventDefault();
     setMessage("");
@@ -130,14 +131,24 @@ export function AuthPage() {
       const cleanName = fullName.trim();
       if (cleanName.length < 2) throw new Error("Enter your name.");
 
-      await api.register(cleanName, resolvedEmail);
-      setOtp("");
-      setResendCooldown(60);
-      setScreen("otp");
-      setMessage(`OTP sent to ${resolvedEmail}. Check inbox or spam.`);
+      if (requireOtp) {
+        await api.register(cleanName, resolvedEmail);
+        setOtp("");
+        setResendCooldown(60);
+        setScreen("otp");
+        setMessage(`OTP sent to ${resolvedEmail}. Check inbox or spam.`);
+      } else {
+        if (password.length < 8 || password.length > 72) throw new Error("Password: 8+ characters.");
+        if (password !== confirmPassword) throw new Error("Passwords don't match.");
+        const res = await api.registerDirect(cleanName, resolvedEmail, password);
+        if (res.success && res.user) {
+          setUser(res.user);
+          setCurrentTab("home");
+        }
+      }
     } catch (err) {
       setIsError(true);
-      setMessage(err instanceof Error ? err.message : "Could not send OTP.");
+      setMessage(err instanceof Error ? err.message : "Could not sign up.");
     } finally {
       setLoading(false);
     }
@@ -233,13 +244,20 @@ export function AuthPage() {
     }
   }
 
-  // 6. FORGOT PASSWORD -> Send Reset OTP to Email
+  // 6. FORGOT PASSWORD -> OTP when enabled, direct reset screen in beta mode
   async function handleStartForgotPassword() {
     if (loading) return;
     setMessage("");
     setIsError(false);
-    setLoading(true);
 
+    if (!requireOtp) {
+      setPassword("");
+      setConfirmPassword("");
+      setScreen("reset-password");
+      return;
+    }
+
+    setLoading(true);
     try {
       await api.forgotPassword(resolvedEmail);
       setOtp("");
@@ -276,7 +294,7 @@ export function AuthPage() {
     }
   }
 
-  // 8. UPDATE PASSWORD AFTER RESET OTP -> Auto login
+  // 8. UPDATE PASSWORD -> OTP reset when enabled, direct beta reset otherwise
   async function handleResetPasswordSubmit(e: React.FormEvent) {
     e.preventDefault();
     setMessage("");
@@ -287,7 +305,9 @@ export function AuthPage() {
       if (password.length < 8 || password.length > 72) throw new Error("Password: 8+ characters.");
       if (password !== confirmPassword) throw new Error("Passwords don't match.");
 
-      const res = await api.resetPassword(resetToken, password);
+      const res = requireOtp
+        ? await api.resetPassword(resetToken, password)
+        : await api.resetPasswordDirect(resolvedEmail, password);
       if (res.success && res.user) {
         setUser(res.user);
         setCurrentTab(res.user.role === "admin" ? "admin" : "home");
@@ -307,7 +327,7 @@ export function AuthPage() {
   const headingByScreen: Record<Screen, string> = {
     identify: "Let's go",
     login: "Welcome back",
-    signup: "Verify email",
+    signup: requireOtp ? "Verify email" : "Create account",
     otp: "Enter OTP",
     password: "Create password",
     "reset-otp": "Reset code",
@@ -317,7 +337,7 @@ export function AuthPage() {
   const subtitleByScreen: Record<Screen, string> = {
     identify: allowPublic ? "Gmail or college email works." : `Use @${appConfig.collegeDomain}`,
     login: resolvedEmail,
-    signup: `We'll email a code to ${resolvedEmail}`,
+    signup: requireOtp ? `We'll email a code to ${resolvedEmail}` : resolvedEmail,
     otp: resolvedEmail,
     password: resolvedEmail,
     "reset-otp": resolvedEmail,
@@ -602,7 +622,7 @@ export function AuthPage() {
                     border: "1.5px solid #141414"
                   }}
                 >
-                  OTP Verified
+                  {requireOtp ? "OTP Verified" : "Open Beta"}
                 </span>
               </div>
             </div>
@@ -664,7 +684,7 @@ export function AuthPage() {
             </form>
           )}
 
-          {/* 3. SIGNUP (New user -> Mandatory Email OTP) */}
+          {/* 3. SIGNUP (New user -> OTP when enabled, direct password otherwise) */}
           {screen === "signup" && (
             <form onSubmit={handleSignupSubmit}>
               <div className="form-group">
@@ -688,8 +708,55 @@ export function AuthPage() {
                 </div>
               </div>
 
+              {!requireOtp && (
+                <>
+                  <div className="form-group">
+                    <label>Password</label>
+                    <div style={{ position: "relative" }}>
+                      <input
+                        type="password"
+                        className="form-input"
+                        placeholder="8+ characters"
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                        minLength={8}
+                        maxLength={72}
+                        required
+                        style={{ paddingLeft: 42 }}
+                      />
+                      <Lock
+                        size={18}
+                        style={{ position: "absolute", left: 13, top: "50%", transform: "translateY(-50%)", color: "#141414" }}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="form-group">
+                    <label>Confirm Password</label>
+                    <input
+                      type="password"
+                      className="form-input"
+                      placeholder="Repeat password"
+                      value={confirmPassword}
+                      onChange={(e) => setConfirmPassword(e.target.value)}
+                      minLength={8}
+                      maxLength={72}
+                      required
+                    />
+                  </div>
+                </>
+              )}
+
               <button type="submit" className="bb-btn-primary" style={{ width: "100%" }} disabled={loading}>
-                <span>{loading ? "Sending OTP..." : "Send OTP"}</span>
+                <span>
+                  {loading
+                    ? requireOtp
+                      ? "Sending OTP..."
+                      : "Creating..."
+                    : requireOtp
+                    ? "Send OTP"
+                    : "Create Account"}
+                </span>
                 <ArrowRight size={17} />
               </button>
 

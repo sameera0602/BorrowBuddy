@@ -111,6 +111,18 @@ export const api = {
       method: "POST"
     }),
 
+  registerDirect: (fullName: string, email: string, password: string) =>
+    request("/auth/register-direct", {
+      method: "POST",
+      body: JSON.stringify({ fullName, email, password })
+    }),
+
+  resetPasswordDirect: (email: string, password: string) =>
+    request("/auth/reset-password-direct", {
+      method: "POST",
+      body: JSON.stringify({ email, password })
+    }),
+
   forgotPassword: (email: string) =>
     request("/auth/forgot-password", {
       method: "POST",

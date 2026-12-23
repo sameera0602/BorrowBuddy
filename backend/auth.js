@@ -138,6 +138,7 @@ router.get("/config", function (req, res) {
       allowPublicEmails: config.allowPublicEmails,
       autoApproveListings: config.autoApproveListings,
       demoMode: config.demoMode,
+      requireEmailOtp: config.requireEmailOtp,
       appStage: config.appStage,
       collegeDomain: config.collegeDomain
     }
@@ -226,6 +227,126 @@ router.post("/check-user", async function (req, res) {
       success: false,
       message: "Server error checking email address."
     });
+  }
+});
+
+// ======================================
+// DIRECT SIGNUP (when REQUIRE_EMAIL_OTP=false)
+// ======================================
+router.post("/register-direct", async function (req, res) {
+  try {
+    if (config.requireEmailOtp) {
+      return res.status(403).json({
+        success: false,
+        message: "Email OTP verification is required. Please use /api/auth/register."
+      });
+    }
+
+    const fullName = String(req.body.fullName || "").trim();
+    const email = normalizeEmail(req.body.email || req.body.collegeEmail || "");
+    const password = String(req.body.password || "");
+
+    if (fullName.length < 2 || fullName.length > 100) {
+      return res.status(400).json({ success: false, message: "Please enter a valid full name." });
+    }
+    if (!isValidEmail(email)) {
+      return res.status(400).json({ success: false, message: "Please enter a valid email address." });
+    }
+    if (password.length < 8 || password.length > 72) {
+      return res.status(400).json({ success: false, message: "Password must be between 8 and 72 characters." });
+    }
+
+    const [existing] = await db.execute("SELECT id FROM users WHERE college_email = ? LIMIT 1", [email]);
+    if (existing.length > 0) {
+      return res.status(409).json({ success: false, message: "This email already has an account. Please log in." });
+    }
+
+    const passwordHash = await bcrypt.hash(password, 12);
+    const [result] = await db.execute(
+      `INSERT INTO users (full_name, college_email, password_hash, email_verified, role)
+       VALUES (?, ?, ?, TRUE, 'student')`,
+      [fullName, email, passwordHash]
+    );
+
+    const newUser = {
+      id: result.insertId,
+      full_name: fullName,
+      college_email: email,
+      role: "student",
+      created_at: new Date()
+    };
+
+    const token = setLoginCookie(res, newUser);
+    return res.status(201).json({
+      success: true,
+      message: "Account created!",
+      token,
+      user: formatUser(newUser, "student")
+    });
+  } catch (error) {
+    if (error.code === "ER_DUP_ENTRY") {
+      return res.status(409).json({ success: false, message: "This email already has an account. Please log in." });
+    }
+    console.error("Direct register error:", error.message);
+    return res.status(500).json({ success: false, message: "Could not create account. Please try again." });
+  }
+});
+
+// ======================================
+// DIRECT PASSWORD RESET (demo beta only when REQUIRE_EMAIL_OTP=false; blocks admin accounts)
+// ======================================
+router.post("/reset-password-direct", async function (req, res) {
+  try {
+    if (config.requireEmailOtp || !config.demoMode) {
+      return res.status(403).json({
+        success: false,
+        message: "Password reset requires email OTP verification."
+      });
+    }
+
+    const email = normalizeEmail(req.body.email || req.body.collegeEmail || "");
+    const password = String(req.body.password || "");
+
+    if (!isValidEmail(email)) {
+      return res.status(400).json({ success: false, message: "Please enter a valid email address." });
+    }
+    if (password.length < 8 || password.length > 72) {
+      return res.status(400).json({ success: false, message: "Password must be between 8 and 72 characters." });
+    }
+
+    const [users] = await db.execute(
+      `SELECT id, full_name, college_email, role, phone, department, year_of_study, bio, avatar_url, created_at
+       FROM users
+       WHERE college_email = ?
+       LIMIT 1`,
+      [email]
+    );
+
+    if (users.length === 0) {
+      return res.status(404).json({ success: false, message: "No account found for this email." });
+    }
+
+    const user = users[0];
+    if (user.role === "admin" || user.college_email.toLowerCase() === config.adminEmail) {
+      return res.status(403).json({ success: false, message: "Admin passwords cannot be reset without OTP verification." });
+    }
+
+    const passwordHash = await bcrypt.hash(password, 12);
+    await db.execute(
+      "UPDATE users SET password_hash = ?, email_verified = TRUE WHERE id = ?",
+      [passwordHash, user.id]
+    );
+
+    const token = setLoginCookie(res, { ...user, role: "student" });
+    return res.json({
+      success: true,
+      message: "Password updated! You're now logged in.",
+      token,
+      user: formatUser(user, "student")
+    });
+  } catch (error) {
+    console.error("Direct reset password error:", error.message);
+    return res.status(500).json({ success: false, message: "Could not reset password. Please try again." });
   }
 });
 

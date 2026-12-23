@@ -16,6 +16,7 @@ export interface AppConfig {
   allowPublicEmails: boolean;
   autoApproveListings: boolean;
   demoMode: boolean;
+  requireEmailOtp?: boolean;
   appStage: string;
   collegeDomain: string;
 }
