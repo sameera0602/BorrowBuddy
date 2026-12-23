@@ -33,7 +33,7 @@ const TABLE_STATEMENTS = [
     failed_attempts INT DEFAULT 0,
     consumed TINYINT(1) DEFAULT 0,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    purpose ENUM('signup', 'login') NOT NULL DEFAULT 'signup',
+    purpose ENUM('signup', 'login', 'reset') NOT NULL DEFAULT 'signup',
     request_id CHAR(36) DEFAULT NULL UNIQUE,
     verified_at DATETIME DEFAULT NULL,
     full_name VARCHAR(100) DEFAULT NULL,
@@ -98,7 +98,7 @@ async function seedIfEmpty(db) {
     config.demoUserEmail,
     "Computer Science & Engineering",
     "4th Year",
-    "Portfolio & testing reviewer account. Explore borrowing, instant listing publish, peer help, and real-time chat!"
+    "Portfolio & testing reviewer account. Explore borrowing, peer sharing, help requests, and chat!"
   );
 
   const ananyaId = await ensureUser(
@@ -206,6 +206,15 @@ async function bootstrapDatabase() {
 
     for (const stmt of TABLE_STATEMENTS) {
       await db.query(stmt);
+    }
+
+    // Ensure signup_otps.purpose supports password reset OTPs on existing DBs
+    try {
+      await db.query(
+        "ALTER TABLE signup_otps MODIFY COLUMN purpose ENUM('signup', 'login', 'reset') NOT NULL DEFAULT 'signup'"
+      );
+    } catch (alterErr) {
+      console.warn("signup_otps purpose alter skipped:", alterErr.message);
     }
 
     const sqlPath = path.join(__dirname, "schema.sql");

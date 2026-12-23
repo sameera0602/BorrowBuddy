@@ -132,7 +132,7 @@ export function SharePage() {
       <div style={{ marginBottom: 20 }}>
         <h1 style={{ fontSize: 28, fontWeight: 800 }}>Share an item</h1>
         <p style={{ fontSize: 13.5, color: "var(--text-muted)", marginTop: 2, fontWeight: 600 }}>
-          Goes live right away.
+          Add details &amp; post to campus.
         </p>
       </div>
 
@@ -288,11 +288,7 @@ export function SharePage() {
             >
               <PlusCircle size={18} />
               <span>
-                {loading
-                  ? "Publishing..."
-                  : autoApprove
-                  ? "Publish now"
-                  : "Submit for review"}
+                {loading ? "Posting..." : "Post item"}
               </span>
             </button>
           </div>

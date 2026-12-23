@@ -266,8 +266,8 @@ router.post("/", requireAuth, upload.array("images", 5), async function (req, re
       status: initialStatus,
       autoApproved: config.autoApproveListings,
       message: config.autoApproveListings
-        ? "Listing published live on the marketplace! (Beta testing mode: instant publish enabled.)"
-        : "Listing submitted successfully! It is now pending admin approval before appearing in the marketplace.",
+        ? "Listing published successfully!"
+        : "Listing submitted successfully! It is now pending review before appearing in the marketplace.",
       listingId
     });
   } catch (error) {

@@ -33,7 +33,7 @@ async function seed() {
       config.demoUserEmail,
       "Computer Science & Engineering",
       "4th Year",
-      "Portfolio & testing reviewer account. Explore borrowing, instant listing publish, peer help, and real-time chat!"
+      "Portfolio & testing reviewer account. Explore borrowing, peer sharing, help requests, and chat!"
     );
 
     const ananyaId = await ensureUser(

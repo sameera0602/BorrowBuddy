@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { api } from "../services/api";
 import { useAuth } from "../context/AuthContext";
 import {
@@ -10,10 +10,18 @@ import {
   User as UserIcon,
   Mail,
   KeyRound,
-  Play
+  Play,
+  RotateCw
 } from "lucide-react";
 
-type Screen = "identify" | "login" | "signup" | "otp" | "password";
+type Screen =
+  | "identify"
+  | "login"
+  | "signup"
+  | "otp"
+  | "password"
+  | "reset-otp"
+  | "reset-password";
 
 export function AuthPage() {
   const { setUser, setCurrentTab, appConfig, demoLogin } = useAuth();
@@ -26,7 +34,8 @@ export function AuthPage() {
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [signupToken, setSignupToken] = useState("");
-  const [useOtpVerification, setUseOtpVerification] = useState(false);
+  const [resetToken, setResetToken] = useState("");
+  const [resendCooldown, setResendCooldown] = useState(0);
 
   const [message, setMessage] = useState("");
   const [isError, setIsError] = useState(false);
@@ -35,6 +44,14 @@ export function AuthPage() {
 
   const allowPublic = appConfig.allowPublicEmails;
 
+  useEffect(() => {
+    if (resendCooldown <= 0) return;
+    const timer = setInterval(() => {
+      setResendCooldown((prev) => (prev > 0 ? prev - 1 : 0));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [resendCooldown]);
+
   function resetToIdentify() {
     setMessage("");
     setIsError(false);
@@ -42,7 +59,8 @@ export function AuthPage() {
     setConfirmPassword("");
     setOtp("");
     setSignupToken("");
-    setUseOtpVerification(false);
+    setResetToken("");
+    setResendCooldown(0);
     setScreen("identify");
   }
 
@@ -60,6 +78,7 @@ export function AuthPage() {
     }
   }
 
+  // 1. IDENTIFY EMAIL -> Routes to Login (existing) or Signup+OTP (new)
   async function handleIdentifySubmit(e: React.FormEvent) {
     e.preventDefault();
     setMessage("");
@@ -81,6 +100,10 @@ export function AuthPage() {
     try {
       const checkRes = await api.checkUser(norm);
       setResolvedEmail(checkRes.email);
+      setPassword("");
+      setConfirmPassword("");
+      setOtp("");
+
       if (checkRes.exists) {
         setFullName(checkRes.fullName || "Member");
         setScreen("login");
@@ -96,6 +119,7 @@ export function AuthPage() {
     }
   }
 
+  // 2. NEW USER: Enter Name -> ALWAYS Send Real Email OTP
   async function handleSignupSubmit(e: React.FormEvent) {
     e.preventDefault();
     setMessage("");
@@ -106,28 +130,39 @@ export function AuthPage() {
       const cleanName = fullName.trim();
       if (cleanName.length < 2) throw new Error("Enter your name.");
 
-      if (useOtpVerification || !allowPublic) {
-        await api.register(cleanName, resolvedEmail);
-        setScreen("otp");
-        setMessage(`Code sent to ${resolvedEmail}.`);
-      } else {
-        if (password.length < 8 || password.length > 72) {
-          throw new Error("Password: 8+ characters.");
-        }
-        const res = await api.quickSignup(cleanName, resolvedEmail, password);
-        if (res.success && res.user) {
-          setUser(res.user);
-          setCurrentTab("home");
-        }
-      }
+      await api.register(cleanName, resolvedEmail);
+      setOtp("");
+      setResendCooldown(60);
+      setScreen("otp");
+      setMessage(`OTP sent to ${resolvedEmail}. Check inbox or spam.`);
     } catch (err) {
       setIsError(true);
-      setMessage(err instanceof Error ? err.message : "Signup failed.");
+      setMessage(err instanceof Error ? err.message : "Could not send OTP.");
     } finally {
       setLoading(false);
     }
   }
 
+  // Resend signup OTP
+  async function handleResendSignupOtp() {
+    if (resendCooldown > 0 || loading) return;
+    setMessage("");
+    setIsError(false);
+    setLoading(true);
+
+    try {
+      await api.register(fullName.trim(), resolvedEmail);
+      setResendCooldown(60);
+      setMessage("New OTP sent. Check inbox or spam.");
+    } catch (err) {
+      setIsError(true);
+      setMessage(err instanceof Error ? err.message : "Could not resend OTP.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  // 3. VERIFY SIGNUP OTP
   async function handleOtpSubmit(e: React.FormEvent) {
     e.preventDefault();
     setMessage("");
@@ -137,7 +172,10 @@ export function AuthPage() {
     try {
       const result = await api.verifyOtp(resolvedEmail, otp.trim());
       setSignupToken(result.signupToken);
+      setPassword("");
+      setConfirmPassword("");
       setScreen("password");
+      setMessage("Email verified. Set your password.");
     } catch (err) {
       setIsError(true);
       setMessage(err instanceof Error ? err.message : "Invalid code.");
@@ -146,6 +184,7 @@ export function AuthPage() {
     }
   }
 
+  // 4. SET PASSWORD AFTER SIGNUP OTP -> Auto login
   async function handlePasswordSubmit(e: React.FormEvent) {
     e.preventDefault();
     setMessage("");
@@ -163,6 +202,7 @@ export function AuthPage() {
         setCurrentTab("home");
       } else {
         setScreen("login");
+        setMessage("Account created. Please log in.");
       }
     } catch (err) {
       setIsError(true);
@@ -172,6 +212,7 @@ export function AuthPage() {
     }
   }
 
+  // 5. EXISTING USER: PASSWORD LOGIN
   async function handleLoginSubmit(e: React.FormEvent) {
     e.preventDefault();
     setMessage("");
@@ -191,6 +232,97 @@ export function AuthPage() {
       setLoading(false);
     }
   }
+
+  // 6. FORGOT PASSWORD -> Send Reset OTP to Email
+  async function handleStartForgotPassword() {
+    if (loading) return;
+    setMessage("");
+    setIsError(false);
+    setLoading(true);
+
+    try {
+      await api.forgotPassword(resolvedEmail);
+      setOtp("");
+      setResendCooldown(60);
+      setScreen("reset-otp");
+      setMessage(`Reset code sent to ${resolvedEmail}. Check inbox or spam.`);
+    } catch (err) {
+      setIsError(true);
+      setMessage(err instanceof Error ? err.message : "Could not send reset code.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  // 7. VERIFY RESET OTP
+  async function handleResetOtpSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setMessage("");
+    setIsError(false);
+    setLoading(true);
+
+    try {
+      const res = await api.verifyResetOtp(resolvedEmail, otp.trim());
+      setResetToken(res.resetToken);
+      setPassword("");
+      setConfirmPassword("");
+      setScreen("reset-password");
+      setMessage("Verified. Create a new password.");
+    } catch (err) {
+      setIsError(true);
+      setMessage(err instanceof Error ? err.message : "Invalid code.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  // 8. UPDATE PASSWORD AFTER RESET OTP -> Auto login
+  async function handleResetPasswordSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setMessage("");
+    setIsError(false);
+    setLoading(true);
+
+    try {
+      if (password.length < 8 || password.length > 72) throw new Error("Password: 8+ characters.");
+      if (password !== confirmPassword) throw new Error("Passwords don't match.");
+
+      const res = await api.resetPassword(resetToken, password);
+      if (res.success && res.user) {
+        setUser(res.user);
+        setCurrentTab(res.user.role === "admin" ? "admin" : "home");
+      } else {
+        setPassword("");
+        setScreen("login");
+        setMessage("Password updated. Please log in.");
+      }
+    } catch (err) {
+      setIsError(true);
+      setMessage(err instanceof Error ? err.message : "Could not reset password.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  const headingByScreen: Record<Screen, string> = {
+    identify: "Let's go",
+    login: "Welcome back",
+    signup: "Verify email",
+    otp: "Enter OTP",
+    password: "Create password",
+    "reset-otp": "Reset code",
+    "reset-password": "New password"
+  };
+
+  const subtitleByScreen: Record<Screen, string> = {
+    identify: allowPublic ? "Gmail or college email works." : `Use @${appConfig.collegeDomain}`,
+    login: resolvedEmail,
+    signup: `We'll email a code to ${resolvedEmail}`,
+    otp: resolvedEmail,
+    password: resolvedEmail,
+    "reset-otp": resolvedEmail,
+    "reset-password": resolvedEmail
+  };
 
   return (
     <div
@@ -230,7 +362,7 @@ export function AuthPage() {
       `}</style>
 
       <div className="wallet-auth-grid">
-        {/* LEFT: Sunny Yellow Editorial Poster Card (echoes MyWallet splash) */}
+        {/* LEFT: Sunny Yellow Editorial Poster Card */}
         <div
           className="wallet-poster"
           style={{
@@ -243,7 +375,6 @@ export function AuthPage() {
             overflow: "hidden"
           }}
         >
-          {/* Top pill row */}
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
             <span
               style={{
@@ -274,16 +405,13 @@ export function AuthPage() {
             </span>
           </div>
 
-          {/* Hand-drawn Playful Hands Passing Item Card SVG */}
           <div style={{ margin: "12px auto", width: "100%", maxWidth: 340 }}>
             <svg viewBox="0 0 360 220" style={{ width: "100%", height: "auto", display: "block" }} aria-hidden="true">
-              {/* Sparkles */}
               <path d="M58 28 L61 40 L73 43 L61 46 L58 58 L55 46 L43 43 L55 40 Z" fill="none" stroke="#141414" strokeWidth="2.5" strokeLinejoin="round"/>
               <path d="M298 20 L300 29 L309 31 L300 33 L298 42 L296 33 L287 31 L296 29 Z" fill="#FFFFFF" stroke="#141414" strokeWidth="2" strokeLinejoin="round"/>
               <circle cx="315" cy="175" r="7" fill="#EA6F55" stroke="#141414" strokeWidth="2.5"/>
               <circle cx="48" cy="172" r="9" fill="#82B34B" stroke="#141414" strokeWidth="2.5"/>
 
-              {/* Tilted Campus Pass Card */}
               <g transform="rotate(-10 180 110)">
                 <rect x="76" y="48" width="208" height="124" rx="20" fill="#141414" transform="translate(5, 6)"/>
                 <rect x="76" y="48" width="208" height="124" rx="20" fill="#7B88D8" stroke="#141414" strokeWidth="3.5"/>
@@ -291,16 +419,14 @@ export function AuthPage() {
                 <circle cx="242" cy="84" r="13" fill="#EA6F55" stroke="#141414" strokeWidth="2.5"/>
                 <circle cx="258" cy="84" r="13" fill="#82B34B" stroke="#141414" strokeWidth="2.5" opacity="0.92"/>
                 <text x="98" y="138" fontFamily="system-ui, sans-serif" fontSize="21" fontWeight="800" fill="#FFFFFF">BorrowPass</text>
-                <text x="98" y="156" fontFamily="system-ui, sans-serif" fontSize="11.5" fontWeight="700" fill="#E8EBFA">8 ITEMS • 5 HELP POSTS</text>
+                <text x="98" y="156" fontFamily="system-ui, sans-serif" fontSize="11.5" fontWeight="700" fill="#E8EBFA">CAMPUS SHARING</text>
               </g>
 
-              {/* Left hand sleeve (coral stripe) */}
               <g>
                 <rect x="-12" y="122" width="76" height="36" rx="14" fill="#EA6F55" stroke="#141414" strokeWidth="3"/>
                 <path d="M56 126 C78 122, 92 128, 92 138 C92 148, 78 154, 56 152 Z" fill="#FBD3C1" stroke="#141414" strokeWidth="3"/>
               </g>
 
-              {/* Right hand sleeve (white cuff) */}
               <g>
                 <rect x="296" y="76" width="76" height="36" rx="14" fill="#FFFFFF" stroke="#141414" strokeWidth="3"/>
                 <path d="M304 80 C282 76, 268 82, 268 92 C268 102, 282 108, 304 106 Z" fill="#FBD3C1" stroke="#141414" strokeWidth="3"/>
@@ -308,7 +434,6 @@ export function AuthPage() {
             </svg>
           </div>
 
-          {/* Crisp Display Title */}
           <div style={{ textAlign: "center" }}>
             <h1
               style={{
@@ -323,14 +448,7 @@ export function AuthPage() {
             >
               BorrowBuddy
             </h1>
-            <p
-              style={{
-                fontSize: 15,
-                fontWeight: 700,
-                color: "#141414",
-                marginTop: 10
-              }}
-            >
+            <p style={{ fontSize: 15, fontWeight: 700, color: "#141414", marginTop: 10 }}>
               Borrow, lend &amp; study on campus.
             </p>
           </div>
@@ -346,7 +464,6 @@ export function AuthPage() {
             justifyContent: "center"
           }}
         >
-          {/* Mobile / Compact Brand Header */}
           <div style={{ textAlign: "center", marginBottom: 22 }}>
             <div
               style={{
@@ -368,22 +485,10 @@ export function AuthPage() {
               BB
             </div>
             <h2 style={{ fontSize: 26, fontWeight: 800, color: "#141414" }}>
-              {screen === "identify"
-                ? "Let's go"
-                : screen === "login"
-                ? "Welcome back"
-                : screen === "signup"
-                ? "Create account"
-                : screen === "otp"
-                ? "Check email"
-                : "Set password"}
+              {headingByScreen[screen]}
             </h2>
             <p style={{ fontSize: 13.5, color: "var(--text-muted)", marginTop: 4, fontWeight: 500 }}>
-              {screen === "identify"
-                ? allowPublic
-                  ? "Gmail or college email works."
-                  : `Use @${appConfig.collegeDomain}`
-                : resolvedEmail}
+              {subtitleByScreen[screen]}
             </p>
           </div>
 
@@ -497,17 +602,32 @@ export function AuthPage() {
                     border: "1.5px solid #141414"
                   }}
                 >
-                  Instant Publish
+                  OTP Verified
                 </span>
               </div>
             </div>
           )}
 
-          {/* 2. LOGIN */}
+          {/* 2. LOGIN (Existing user) */}
           {screen === "login" && (
             <form onSubmit={handleLoginSubmit}>
               <div className="form-group">
-                <label>Password</label>
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+                  <label>Password</label>
+                  <button
+                    type="button"
+                    onClick={handleStartForgotPassword}
+                    disabled={loading}
+                    style={{
+                      fontSize: 12,
+                      fontWeight: 800,
+                      color: "var(--primary)",
+                      textDecoration: "underline"
+                    }}
+                  >
+                    Forgot password?
+                  </button>
+                </div>
                 <div style={{ position: "relative" }}>
                   <input
                     type="password"
@@ -538,13 +658,13 @@ export function AuthPage() {
                   style={{ display: "inline-flex", alignItems: "center", gap: 5, fontSize: 13, fontWeight: 700 }}
                 >
                   <ArrowLeft size={14} />
-                  <span>Back</span>
+                  <span>Use another email</span>
                 </button>
               </div>
             </form>
           )}
 
-          {/* 3. SIGNUP */}
+          {/* 3. SIGNUP (New user -> Mandatory Email OTP) */}
           {screen === "signup" && (
             <form onSubmit={handleSignupSubmit}>
               <div className="form-group">
@@ -568,56 +688,9 @@ export function AuthPage() {
                 </div>
               </div>
 
-              {!useOtpVerification && allowPublic && (
-                <div className="form-group">
-                  <label>Password (8+ chars)</label>
-                  <div style={{ position: "relative" }}>
-                    <input
-                      type="password"
-                      className="form-input"
-                      placeholder="Create a password"
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      minLength={8}
-                      maxLength={72}
-                      required
-                      style={{ paddingLeft: 42 }}
-                    />
-                    <Lock
-                      size={18}
-                      style={{ position: "absolute", left: 13, top: "50%", transform: "translateY(-50%)", color: "#141414" }}
-                    />
-                  </div>
-                </div>
-              )}
-
-              {allowPublic && (
-                <label
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 8,
-                    fontSize: 12.5,
-                    fontWeight: 600,
-                    marginBottom: 14,
-                    cursor: "pointer"
-                  }}
-                >
-                  <input
-                    type="checkbox"
-                    checked={useOtpVerification}
-                    onChange={(e) => setUseOtpVerification(e.target.checked)}
-                  />
-                  <span>Verify via email OTP</span>
-                </label>
-              )}
-
               <button type="submit" className="bb-btn-primary" style={{ width: "100%" }} disabled={loading}>
-                {loading
-                  ? "Working..."
-                  : useOtpVerification || !allowPublic
-                  ? "Send OTP"
-                  : "Create Account"}
+                <span>{loading ? "Sending OTP..." : "Send OTP"}</span>
+                <ArrowRight size={17} />
               </button>
 
               <div style={{ marginTop: 16, textAlign: "center" }}>
@@ -633,17 +706,17 @@ export function AuthPage() {
             </form>
           )}
 
-          {/* 4. OTP */}
+          {/* 4. SIGNUP OTP VERIFICATION */}
           {screen === "otp" && (
             <form onSubmit={handleOtpSubmit}>
               <div className="form-group">
-                <label>6-Digit Code</label>
+                <label>6-Digit OTP</label>
                 <input
                   type="text"
                   className="form-input"
                   placeholder="000000"
                   value={otp}
-                  onChange={(e) => setOtp(e.target.value)}
+                  onChange={(e) => setOtp(e.target.value.replace(/\D/g, ""))}
                   inputMode="numeric"
                   maxLength={6}
                   required
@@ -659,10 +732,10 @@ export function AuthPage() {
               </div>
 
               <button type="submit" className="bb-btn-primary" style={{ width: "100%" }} disabled={loading}>
-                {loading ? "Checking..." : "Verify"}
+                {loading ? "Verifying..." : "Verify OTP"}
               </button>
 
-              <div style={{ marginTop: 16, textAlign: "center" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 16 }}>
                 <button
                   type="button"
                   onClick={resetToIdentify}
@@ -671,15 +744,32 @@ export function AuthPage() {
                   <ArrowLeft size={14} />
                   <span>Start over</span>
                 </button>
+
+                <button
+                  type="button"
+                  onClick={handleResendSignupOtp}
+                  disabled={resendCooldown > 0 || loading}
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: 5,
+                    fontSize: 12.5,
+                    fontWeight: 800,
+                    color: resendCooldown > 0 ? "var(--text-subtle)" : "var(--primary)"
+                  }}
+                >
+                  <RotateCw size={13} />
+                  <span>{resendCooldown > 0 ? `Resend (${resendCooldown}s)` : "Resend OTP"}</span>
+                </button>
               </div>
             </form>
           )}
 
-          {/* 5. PASSWORD */}
+          {/* 5. SET PASSWORD AFTER SIGNUP OTP */}
           {screen === "password" && (
             <form onSubmit={handlePasswordSubmit}>
               <div className="form-group">
-                <label>New Password</label>
+                <label>Password</label>
                 <div style={{ position: "relative" }}>
                   <input
                     type="password"
@@ -715,7 +805,116 @@ export function AuthPage() {
               </div>
 
               <button type="submit" className="bb-btn-primary" style={{ width: "100%" }} disabled={loading}>
-                {loading ? "Saving..." : "Finish"}
+                {loading ? "Saving..." : "Create Account"}
+              </button>
+            </form>
+          )}
+
+          {/* 6. FORGOT PASSWORD OTP VERIFICATION */}
+          {screen === "reset-otp" && (
+            <form onSubmit={handleResetOtpSubmit}>
+              <div className="form-group">
+                <label>6-Digit Reset OTP</label>
+                <input
+                  type="text"
+                  className="form-input"
+                  placeholder="000000"
+                  value={otp}
+                  onChange={(e) => setOtp(e.target.value.replace(/\D/g, ""))}
+                  inputMode="numeric"
+                  maxLength={6}
+                  required
+                  autoFocus
+                  style={{
+                    fontSize: 24,
+                    letterSpacing: "0.28em",
+                    textAlign: "center",
+                    fontFamily: "var(--font-display)",
+                    fontWeight: 800
+                  }}
+                />
+              </div>
+
+              <button type="submit" className="bb-btn-primary" style={{ width: "100%" }} disabled={loading}>
+                {loading ? "Verifying..." : "Verify Code"}
+              </button>
+
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 16 }}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMessage("");
+                    setIsError(false);
+                    setOtp("");
+                    setScreen("login");
+                  }}
+                  style={{ display: "inline-flex", alignItems: "center", gap: 5, fontSize: 13, fontWeight: 700 }}
+                >
+                  <ArrowLeft size={14} />
+                  <span>Back to login</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleStartForgotPassword}
+                  disabled={resendCooldown > 0 || loading}
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: 5,
+                    fontSize: 12.5,
+                    fontWeight: 800,
+                    color: resendCooldown > 0 ? "var(--text-subtle)" : "var(--primary)"
+                  }}
+                >
+                  <RotateCw size={13} />
+                  <span>{resendCooldown > 0 ? `Resend (${resendCooldown}s)` : "Resend OTP"}</span>
+                </button>
+              </div>
+            </form>
+          )}
+
+          {/* 7. RESET PASSWORD */}
+          {screen === "reset-password" && (
+            <form onSubmit={handleResetPasswordSubmit}>
+              <div className="form-group">
+                <label>New Password</label>
+                <div style={{ position: "relative" }}>
+                  <input
+                    type="password"
+                    className="form-input"
+                    placeholder="8+ characters"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    minLength={8}
+                    maxLength={72}
+                    required
+                    autoFocus
+                    style={{ paddingLeft: 42 }}
+                  />
+                  <KeyRound
+                    size={18}
+                    style={{ position: "absolute", left: 13, top: "50%", transform: "translateY(-50%)", color: "#141414" }}
+                  />
+                </div>
+              </div>
+
+              <div className="form-group">
+                <label>Confirm New Password</label>
+                <input
+                  type="password"
+                  className="form-input"
+                  placeholder="Repeat password"
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  minLength={8}
+                  maxLength={72}
+                  required
+                />
+              </div>
+
+              <button type="submit" className="bb-btn-primary" style={{ width: "100%" }} disabled={loading}>
+                {loading ? "Updating..." : "Update Password"}
               </button>
             </form>
           )}

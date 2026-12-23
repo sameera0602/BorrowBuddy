@@ -110,7 +110,7 @@ async function ensureDemoUser() {
       passwordHash,
       "Computer Science & Engineering",
       "4th Year",
-      "Portfolio & testing reviewer account. Explore borrowing, instant listing publish, peer help, and real-time chat!"
+      "Portfolio & testing reviewer account. Explore borrowing, peer sharing, help requests, and chat!"
     ]
   );
 
@@ -122,7 +122,7 @@ async function ensureDemoUser() {
     phone: null,
     department: "Computer Science & Engineering",
     year_of_study: "4th Year",
-    bio: "Portfolio & testing reviewer account. Explore borrowing, instant listing publish, peer help, and real-time chat!",
+    bio: "Portfolio & testing reviewer account. Explore borrowing, peer sharing, help requests, and chat!",
     avatar_url: null,
     created_at: new Date()
   };
@@ -276,7 +276,7 @@ router.post("/register", async function (req, res) {
     if (recentOTPs.length >= MAX_OTP_PER_DAY) {
       return res.status(429).json({
         success: false,
-        message: "OTP limit reached for today. Please try again tomorrow or use Instant Demo."
+        message: "OTP limit reached for today. Please try again tomorrow."
       });
     }
 
@@ -312,7 +312,7 @@ router.post("/register", async function (req, res) {
     );
 
     try {
-      await sendOTP(email, otp);
+      await sendOTP(email, otp, "signup");
     } catch (emailError) {
       console.error("OTP email error:", emailError.message);
 
@@ -327,7 +327,7 @@ router.post("/register", async function (req, res) {
 
       return res.status(502).json({
         success: false,
-        message: "Could not deliver the OTP email right now. Please try Instant Demo login or retry shortly."
+        message: "Could not send verification email right now. Please try again in a moment."
       });
     }
 
@@ -345,66 +345,332 @@ router.post("/register", async function (req, res) {
 });
 
 // ======================================
-// STEP 1B: DIRECT QUICK SIGNUP (No OTP wait — optional testing mode)
-// Kept password-hashed with bcrypt and restricted to non-admin student role
+// FORGOT PASSWORD — STEP 1: SEND RESET OTP
 // ======================================
-router.post("/quick-signup", async function (req, res) {
+router.post("/forgot-password", async function (req, res) {
   try {
-    if (!config.allowPublicEmails || !config.demoMode) {
-      return res.status(403).json({
+    const email = normalizeEmail(req.body.email || req.body.collegeEmail || "");
+
+    if (!isValidEmail(email)) {
+      return res.status(400).json({
         success: false,
-        message: "Quick signup is only enabled in beta testing mode. Please verify via OTP."
+        message: "Please enter a valid email address."
       });
     }
 
-    const fullName = String(req.body.fullName || "").trim();
+    const [users] = await db.execute(
+      "SELECT id, full_name, college_email FROM users WHERE college_email = ? LIMIT 1",
+      [email]
+    );
+
+    if (users.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: "No account found for this email. Please sign up first."
+      });
+    }
+
+    const [recentOTPs] = await db.execute(
+      `SELECT created_at FROM signup_otps
+       WHERE college_email = ?
+       AND created_at >= DATE_SUB(NOW(), INTERVAL 24 HOUR)
+       ORDER BY created_at DESC`,
+      [email]
+    );
+
+    if (recentOTPs.length >= MAX_OTP_PER_DAY) {
+      return res.status(429).json({
+        success: false,
+        message: "OTP limit reached for today. Please try again tomorrow."
+      });
+    }
+
+    if (recentOTPs.length > 0) {
+      const lastSent = new Date(recentOTPs[0].created_at).getTime();
+      const wait = RESEND_SECONDS * 1000 - (Date.now() - lastSent);
+      if (wait > 0) {
+        return res.status(429).json({
+          success: false,
+          message: `Please wait ${Math.ceil(wait / 1000)} seconds before requesting another OTP.`
+        });
+      }
+    }
+
+    const otp = crypto.randomInt(100000, 1000000).toString();
+    const otpHash = hashOTP(otp);
+    const expiresAt = new Date(Date.now() + 5 * 60 * 1000);
+
+    await db.execute(
+      `UPDATE signup_otps
+       SET consumed = TRUE
+       WHERE college_email = ?
+       AND purpose = 'reset'
+       AND consumed = FALSE`,
+      [email]
+    );
+
+    await db.execute(
+      `INSERT INTO signup_otps
+       (student_number, college_email, full_name, otp_hash, expires_at, purpose)
+       VALUES (NULL, ?, ?, ?, ?, 'reset')`,
+      [email, users[0].full_name || null, otpHash, expiresAt]
+    );
+
+    try {
+      await sendOTP(email, otp, "reset");
+    } catch (emailError) {
+      console.error("Reset OTP email error:", emailError.message);
+
+      await db.execute(
+        `UPDATE signup_otps
+         SET consumed = TRUE
+         WHERE college_email = ?
+         AND purpose = 'reset'
+         AND consumed = FALSE`,
+        [email]
+      );
+
+      return res.status(502).json({
+        success: false,
+        message: "Could not send reset code right now. Please try again shortly."
+      });
+    }
+
+    return res.json({
+      success: true,
+      message: `Reset code sent to ${email}. Check inbox or spam.`
+    });
+  } catch (error) {
+    console.error("Forgot password error:", error.message);
+    return res.status(500).json({
+      success: false,
+      message: "Something went wrong. Please try again."
+    });
+  }
+});
+
+// ======================================
+// FORGOT PASSWORD — STEP 2: VERIFY RESET OTP
+// ======================================
+router.post("/verify-reset-otp", async function (req, res) {
+  try {
     const email = normalizeEmail(req.body.email || req.body.collegeEmail || "");
+    const otp = String(req.body.otp || "").trim();
+
+    if (!isValidEmail(email)) {
+      return res.status(400).json({
+        success: false,
+        message: "Please provide a valid email address."
+      });
+    }
+
+    if (!/^\d{6}$/.test(otp)) {
+      return res.status(400).json({
+        success: false,
+        message: "Enter the six-digit OTP."
+      });
+    }
+
+    const [rows] = await db.execute(
+      `SELECT id, otp_hash, expires_at, failed_attempts
+       FROM signup_otps
+       WHERE college_email = ?
+       AND purpose = 'reset'
+       AND consumed = FALSE
+       ORDER BY created_at DESC
+       LIMIT 1`,
+      [email]
+    );
+
+    if (rows.length === 0) {
+      return res.status(400).json({
+        success: false,
+        message: "No active reset code found. Please request a new one."
+      });
+    }
+
+    const record = rows[0];
+
+    if (record.failed_attempts >= MAX_ATTEMPTS) {
+      await db.execute("UPDATE signup_otps SET consumed = TRUE WHERE id = ?", [record.id]);
+      return res.status(429).json({
+        success: false,
+        message: "Too many attempts. Please request a new code."
+      });
+    }
+
+    if (Date.now() > new Date(record.expires_at).getTime()) {
+      await db.execute("UPDATE signup_otps SET consumed = TRUE WHERE id = ?", [record.id]);
+      return res.status(400).json({
+        success: false,
+        message: "Code expired. Please request a new one."
+      });
+    }
+
+    const submittedHash = hashOTP(otp);
+    const correct = crypto.timingSafeEqual(
+      Buffer.from(submittedHash, "hex"),
+      Buffer.from(record.otp_hash, "hex")
+    );
+
+    if (!correct) {
+      await db.execute(
+        "UPDATE signup_otps SET failed_attempts = failed_attempts + 1 WHERE id = ?",
+        [record.id]
+      );
+      return res.status(400).json({
+        success: false,
+        message: "Incorrect code. Please try again."
+      });
+    }
+
+    await db.execute("UPDATE signup_otps SET verified_at = NOW() WHERE id = ?", [record.id]);
+
+    const resetToken = createToken(
+      {
+        email,
+        otpId: record.id,
+        purpose: "reset-password"
+      },
+      "10m"
+    );
+
+    return res.json({
+      success: true,
+      resetToken,
+      message: "Code verified! Enter your new password."
+    });
+  } catch (error) {
+    console.error("Verify reset OTP error:", error.message);
+    return res.status(500).json({
+      success: false,
+      message: "Something went wrong. Please try again."
+    });
+  }
+});
+
+// ======================================
+// FORGOT PASSWORD — STEP 3: SET NEW PASSWORD
+// ======================================
+router.post("/reset-password", async function (req, res) {
+  let connection;
+  try {
+    const resetToken = String(req.body.resetToken || "");
     const password = String(req.body.password || "");
 
-    if (fullName.length < 2 || fullName.length > 100) {
-      return res.status(400).json({ success: false, message: "Please enter a valid full name." });
-    }
-    if (!isValidEmail(email)) {
-      return res.status(400).json({ success: false, message: "Please enter a valid email address." });
-    }
-    if (password.length < 8 || password.length > 72) {
-      return res.status(400).json({ success: false, message: "Password must be between 8 and 72 characters." });
+    if (!resetToken) {
+      return res.status(400).json({
+        success: false,
+        message: "Please verify your reset code first."
+      });
     }
 
-    const [existing] = await db.execute("SELECT id FROM users WHERE college_email = ? LIMIT 1", [email]);
-    if (existing.length > 0) {
-      return res.status(409).json({ success: false, message: "This email already has an account. Please log in." });
+    if (password.length < 8 || password.length > 72) {
+      return res.status(400).json({
+        success: false,
+        message: "Password must contain 8 to 72 characters."
+      });
+    }
+
+    let decoded;
+    try {
+      decoded = jwt.verify(resetToken, process.env.JWT_SECRET);
+    } catch {
+      return res.status(401).json({
+        success: false,
+        message: "Reset session expired. Please request a new code."
+      });
+    }
+
+    if (
+      decoded.purpose !== "reset-password" ||
+      !decoded.otpId ||
+      !isValidEmail(decoded.email || "")
+    ) {
+      return res.status(401).json({
+        success: false,
+        message: "Invalid reset session. Please start again."
+      });
     }
 
     const passwordHash = await bcrypt.hash(password, 12);
-    const [result] = await db.execute(
-      `INSERT INTO users (full_name, college_email, password_hash, email_verified, role)
-       VALUES (?, ?, ?, TRUE, 'student')`,
-      [fullName, email, passwordHash]
+    connection = await db.getConnection();
+    await connection.beginTransaction();
+
+    const [otpRows] = await connection.execute(
+      `SELECT id, verified_at, consumed
+       FROM signup_otps
+       WHERE id = ?
+       AND college_email = ?
+       AND purpose = 'reset'
+       FOR UPDATE`,
+      [decoded.otpId, decoded.email]
     );
 
-    const newUser = {
-      id: result.insertId,
-      full_name: fullName,
-      college_email: email,
-      role: "student",
-      created_at: new Date()
-    };
+    if (otpRows.length === 0 || !otpRows[0].verified_at || otpRows[0].consumed) {
+      await connection.rollback();
+      return res.status(400).json({
+        success: false,
+        message: "Reset code is no longer valid. Please request a new one."
+      });
+    }
 
-    const token = setLoginCookie(res, newUser);
+    const verifiedAt = new Date(otpRows[0].verified_at).getTime();
+    if (Date.now() - verifiedAt > 10 * 60 * 1000) {
+      await connection.rollback();
+      return res.status(401).json({
+        success: false,
+        message: "Reset verification expired. Please request a new code."
+      });
+    }
 
-    return res.status(201).json({
+    const [users] = await connection.execute(
+      `SELECT id, full_name, college_email, role, phone, department, year_of_study, bio, avatar_url, created_at
+       FROM users
+       WHERE college_email = ?
+       LIMIT 1`,
+      [decoded.email]
+    );
+
+    if (users.length === 0) {
+      await connection.rollback();
+      return res.status(404).json({
+        success: false,
+        message: "Account not found."
+      });
+    }
+
+    await connection.execute(
+      "UPDATE users SET password_hash = ?, email_verified = TRUE WHERE id = ?",
+      [passwordHash, users[0].id]
+    );
+
+    await connection.execute("UPDATE signup_otps SET consumed = TRUE WHERE id = ?", [decoded.otpId]);
+
+    await connection.commit();
+
+    const user = users[0];
+    const effectiveRole =
+      user.role === "admin" || user.college_email.toLowerCase() === config.adminEmail
+        ? "admin"
+        : "student";
+    const token = setLoginCookie(res, { ...user, role: effectiveRole });
+
+    return res.json({
       success: true,
-      message: "Welcome to BorrowBuddy Beta! Your account is ready.",
+      message: "Password updated! You're now logged in.",
       token,
-      user: formatUser(newUser, "student")
+      user: formatUser(user, effectiveRole)
     });
   } catch (error) {
-    if (error.code === "ER_DUP_ENTRY") {
-      return res.status(409).json({ success: false, message: "This email already has an account. Please log in." });
-    }
-    console.error("Quick signup error:", error.message);
-    return res.status(500).json({ success: false, message: "Could not create account. Please try again." });
+    if (connection) await connection.rollback();
+    console.error("Reset password error:", error.message);
+    return res.status(500).json({
+      success: false,
+      message: "Could not reset password. Please try again."
+    });
+  } finally {
+    if (connection) connection.release();
   }
 });
 
