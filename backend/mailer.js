@@ -59,6 +59,38 @@ function getTransporter() {
   };
 }
 
+async function sendViaWebhook({ url, secret, to, subject, text, html }) {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 12000);
+  try {
+    const response = await fetch(url, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        secret: secret || "",
+        to,
+        subject,
+        text,
+        html
+      }),
+      signal: controller.signal
+    });
+
+    if (!response.ok) {
+      const errBody = await response.text().catch(() => "");
+      throw new Error(`Email webhook error (${response.status}): ${errBody}`);
+    }
+    const resultText = await response.text().catch(() => "");
+    if (resultText && resultText.toLowerCase().includes("unauthorized")) {
+      throw new Error("Email webhook rejected secret.");
+    }
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
 async function sendViaBrevo({ apiKey, senderEmail, to, subject, text, html }) {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 12000);
@@ -121,6 +153,8 @@ async function sendViaResend({ apiKey, senderEmail, to, subject, text, html }) {
 async function sendOTP(email, otp, purpose = "signup") {
   const { subject, text, html } = buildEmailContent(otp, purpose);
 
+  const webhookUrl = (process.env.EMAIL_WEBHOOK_URL || "").trim();
+  const webhookSecret = (process.env.EMAIL_WEBHOOK_SECRET || "").trim();
   const brevoKey = (process.env.BREVO_API_KEY || "").trim();
   const resendKey = (process.env.RESEND_API_KEY || "").trim();
   const senderEmail = (
@@ -129,6 +163,12 @@ async function sendOTP(email, otp, purpose = "signup") {
     process.env.SMTP_USER ||
     ""
   ).trim();
+
+  // 0. 100% Free Gmail via Google Apps Script Web App (HTTPS port 443 — works on Render free tier)
+  if (webhookUrl) {
+    await sendViaWebhook({ url: webhookUrl, secret: webhookSecret, to: email, subject, text, html });
+    return;
+  }
 
   // 1. Preferred for cloud hosts (Render free tier blocks outbound SMTP ports 25/465/587)
   if (brevoKey) {
@@ -168,6 +208,9 @@ async function sendOTP(email, otp, purpose = "signup") {
 }
 
 async function verifyMailer() {
+  if ((process.env.EMAIL_WEBHOOK_URL || "").trim()) {
+    return true;
+  }
   if ((process.env.BREVO_API_KEY || "").trim()) {
     return true;
   }
